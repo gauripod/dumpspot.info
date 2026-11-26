@@ -15,7 +15,7 @@ export function toast(msg, kind = "info", ms) {
   }, ms || (kind === "err" ? 4600 : 3200));
 }
 
-// Routes: #/map  #/ledger  #/garden  #/ranks  #/report  #/r/<id>
+// Routes: #/map  #/reports  #/garden  #/ranks  #/report  #/r/<id>
 const views = {};
 let current = null;
 export const registerView = (name, hooks) => (views[name] = hooks);
@@ -25,9 +25,19 @@ export function go(path) {
   else route();
 }
 
+// How many pages this visit has seen. "Back" only goes back inside DumpSpot: someone who opened a
+// shared report link shouldn't be sent back to the app they came from when they close it.
+let moved = false; // set on the first in-app page change (not on reloads or repeat renders)
+export const canGoBack = () => moved;
+export function closeReport() {
+  if (!location.hash.startsWith("#/r/")) return;
+  canGoBack() ? history.back() : (location.hash = "/reports");
+}
+
 export function route() {
   const h = location.hash.replace(/^#\/?/, "") || "map";
-  const [name, arg] = h.split("/");
+  let [name, arg] = h.split("/");
+  if (name === "ledger") return go("reports"); // old links
   if (name === "r" && arg) {
     if (!current) show("map");
     views.detail?.enter(decodeURIComponent(arg));
@@ -105,7 +115,7 @@ export function moveInk() {
 }
 
 export function initShell({ onCity }) {
-  window.addEventListener("hashchange", route);
+  window.addEventListener("hashchange", () => ((moved = true), route()));
   window.addEventListener("resize", moveInk);
   $$("[data-go]").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
   const more = $("#more-btn"), menu = $("#more-menu");
@@ -119,21 +129,21 @@ export function initShell({ onCity }) {
   document.addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     const t = e.target;
-    if (t.matches("input, textarea, select, [contenteditable]")) {
+    if (t?.matches?.("input, textarea, select, [contenteditable]")) {
       if (e.key === "Escape") t.blur();
       return;
     }
     const k = e.key.toLowerCase();
     const map = { e: "map", m: "map", g: "garden", r: "report" };
     if (map[k]) go(map[k]);
-    else if (k === "l") go(current === "ledger" ? "map" : "ledger");
+    else if (k === "l") go("reports");
     else if (k === "c") onCity();
     else if (k === "/") {
       e.preventDefault();
-      go("ledger");
+      go("reports");
       setTimeout(() => $("#ledger-q")?.focus(), 60);
     } else if (k === "escape") {
-      if (location.hash.startsWith("#/r/")) history.back();
+      closeReport();
     }
   });
 }

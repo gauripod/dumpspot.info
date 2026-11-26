@@ -7,7 +7,7 @@ import { registerView } from "../ui/shell.js";
 export const CREDITS = [
   { group: "Map & 3D", items: [
     { name: "MapLibre GL JS", what: "The 3D city map: extruded buildings, columns, heat, camera", license: "BSD-3-Clause", url: "https://maplibre.org" },
-    { name: "three.js", what: "The survey globe and the 3D garden", license: "MIT", url: "https://threejs.org" },
+    { name: "three.js", what: "The globe in the city picker", license: "MIT", url: "https://threejs.org" },
     { name: "Lenis", what: "Smooth scrolling", license: "MIT", url: "https://github.com/darkroomengineering/lenis" },
     { name: "OpenFreeMap", what: "Free vector map tiles, no key", license: "MIT (code) · ODbL (data)", url: "https://openfreemap.org" },
     { name: "OpenMapTiles", what: "The vector tile schema the map style is written against", license: "BSD-3 · CC-BY 4.0", url: "https://openmaptiles.org" },
@@ -48,15 +48,15 @@ export function initCredits() {
       $("#v-credits").innerHTML = `
       <div class="page credits">
         <header class="page-head">
-          <h1 class="page-h">Built on great tools.</h1>
-          <p class="lede">DumpSpot runs on these open-source projects and open data. Thank you to everyone behind them.</p>
+          <h1 class="page-h">Credits</h1>
+          <p class="lede">The open-source projects and open data DumpSpot is built on. Thank you.</p>
           <p class="links"><a class="plate-link" href="https://github.com/gauripod/dumpspot" target="_blank" rel="noopener">${ICONS.ext} Source on GitHub</a></p>
         </header>
         ${CREDITS.map((g) => `<section class="cr-group"><h2 class="cr-h">${esc(g.group)}</h2><div class="cr-grid">
           ${g.items.map((c) => `<a class="cr plate" href="${esc(c.url)}" target="_blank" rel="noopener">
             <b>${esc(c.name)}</b><span>${esc(c.what)}</span><span class="shield">${esc(c.license)}</span></a>`).join("")}
         </div></section>`).join("")}
-        <p class="muted small">Thanks to everyone who made these. Map data © OpenStreetMap contributors. DumpSpot itself is made by Gauri. It isn't open source, but <a class="link-btn" href="https://github.com/gauripod/dumpspot.info/blob/main/CONTRIBUTION.md" target="_blank" rel="noopener">contributions are welcome</a>.</p>
+        <p class="muted small">Map data © OpenStreetMap contributors. DumpSpot itself is made by Gauri. It isn't open source, but <a class="link-btn" href="https://github.com/gauripod/dumpspot.info/blob/main/CONTRIBUTION.md" target="_blank" rel="noopener">contributions are welcome</a>.</p>
       </div>`;
     },
   });

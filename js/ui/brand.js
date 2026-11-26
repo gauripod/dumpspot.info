@@ -34,7 +34,7 @@ export const dog = (fur = "#FFFFFF") => `
     <circle class="spot-eye" cx="${EYES[1][0]}" cy="${EYES[1][1]}" r="2" fill="#10231A"/>
   </g>`;
 
-export const BRAND = `<svg class="spot-mark" viewBox="6 5 60 60" aria-hidden="true">${dog()}</svg>`;
+export const BRAND = `<svg class="spot-mark" viewBox="6.5 9 60 52" aria-hidden="true">${dog()}</svg>`;
 
 // The stamp. `line` replaces the ring text for special uses (for example a report number).
 let uid = 0;

@@ -27,7 +27,7 @@ if (typeof LOCK_INSPECT_ENV !== "undefined" && LOCK_INSPECT_ENV) {
 }
 
 // Clean paths like /study map onto the hash router.
-const PATHS = ["map", "ledger", "garden", "ranks", "report", "study", "credits", "system", "about"];
+const PATHS = ["map", "reports", "ledger", "garden", "ranks", "report", "study", "credits", "system", "about"];
 const seg = location.pathname.replace(/^\/+|\/+$/g, "");
 if (PATHS.includes(seg)) history.replaceState(null, "", "/" + location.search + "#/" + seg);
 
@@ -41,7 +41,7 @@ if (window.Lenis && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   const lenis = new Lenis({
     lerp: 0.1,
     smoothWheel: true,
-    prevent: (node) => !!node.closest?.(".drawer, .gd-table, .loc-results, .city-results, .menu, .st-task, .dash, .map, .fig-map, #globe, #gd-gl"),
+    prevent: (node) => !!node.closest?.(".drawer, .gd-table, .loc-results, .city-results, .city-chips, #city, .menu, .st-task, .dash, .map, .fig-map, #globe, #gd-gl"),
   });
   window.__lenis = lenis;
   const raf = (t) => {
@@ -76,10 +76,12 @@ function paintTitleBlock() {
     <span class="ft-links"><a href="https://github.com/gauripod/dumpspot.info" target="_blank" rel="noopener">GitHub</a><a href="/v1/">v1</a><a href="#/credits">Credits</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></span>`;
 }
 
+const NEEDS_CITY = ["", "map"];
 if (S.city) {
   $("#city-name").textContent = S.city.name;
   route();
-} else openCity();
+} else if (NEEDS_CITY.includes(location.hash.replace(/^#\/?/, "").split("/")[0])) openCity();
+else route();
 
 document.fonts?.ready.then(moveInk);
 
@@ -109,7 +111,7 @@ function status(html, kind) {
   document.body.classList.remove("loading");
   if (!S.offline) $("#status").hidden = true;
   paintTitleBlock();
-  if (S.city && !document.body.classList.contains("city-open")) route();
+  if (!document.body.classList.contains("city-open")) route();
 })();
 
 on("city", () => {

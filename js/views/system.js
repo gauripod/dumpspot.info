@@ -28,7 +28,7 @@ const TYPE = [
   ["Display", "t-display", "Gloock · 52 / 56 · one per page", "84 spots reported in Bengaluru."],
   ["Title", "t-title", "Gloock · 28 / 34 · sections", "Where it keeps happening"],
   ["Figure", "t-figure", "B612 Mono · 28 / 34 · counts", "1,284"],
-  ["Body", "", "Hanken Grotesk 400 · 15 / 24 · reading", "A report takes about a minute: a photo, a pin and your name."],
+  ["Body", "", "Hanken Grotesk 400 · 15 / 24 · reading", "It takes a minute: a photo, a pin and a username."],
   ["Small", "t-small", "Hanken Grotesk 400 · 13 / 20 · captions, notes", "Each circle groups reports within about half a kilometre."],
   ["Label", "t-label", "B612 Mono 400 · 11 / 16 · uppercase", "Reports per day"],
 ];
@@ -42,7 +42,7 @@ export function initSystem() {
         <header class="page-head">
           <p class="kicker">Design system · v7</p>
           <h1 class="page-h">Fresh garden</h1>
-          <p class="lede">A clean white sheet with living colour: green for what grows back, red-orange for what is going wrong, a yellow highlighter, and one glossy pink button that asks you to act. Everything on DumpSpot is built from the values on this page.</p>
+          <p class="lede">Cyanotype blue on a pale blue-grey ground. Pink is only for the Report button. Everything on DumpSpot uses the values on this page.</p>
         </header>
 
         <section class="sys-sec"><span class="label">Identity · stamp, mark, wordmark</span><p class="lede" style="margin-bottom:var(--sp-5)">${TAGLINE}</p>
@@ -50,7 +50,7 @@ export function initSystem() {
             <span class="sys-stamp">${stamp({ spin: true })}</span>
             <span class="brand-mark">${BRAND}</span>
             <div class="brand"><span class="brand-mark">${BRAND}</span><span class="brand-word">DumpSpot</span></div>
-            <p class="t-small muted" style="max-width:320px">Spot, the street dog who finds dump spots. Green ear, red-orange spot over one eye. Its eyes follow your cursor. Drawing from OpenMoji, CC BY-SA 4.0, recoloured.</p>
+            <p class="t-small muted" style="max-width:320px">Spot, a street dog with one blue ear. Drawing from OpenMoji, CC BY-SA 4.0, recoloured.</p>
           </div>
         </section>
 
@@ -76,14 +76,14 @@ export function initSystem() {
           <div class="sys-row"><span class="label">Note</span><div class="gd-empty" style="position:static;transform:none"><p>Reports are <b class="off-word">offline</b> right now.</p></div></div>
           <div class="sys-row"><span class="label">List row</span><div style="width:100%"><a class="lrow" style="grid-template-columns:72px 1fr"><span class="lrow-time">2:14 pm</span><span class="lrow-main"><span class="lrow-t"><span class="ul">Silk Board Junction</span></span><span class="lrow-a">Bengaluru Urban, Karnataka</span></span></a></div></div>
           <div class="sys-row"><span class="label">Specimen</span><div style="width:100%"><p class="t-small muted" style="margin-bottom:var(--sp-3)">Example specimens from made-up reports: a fresh single-category report, a 40-day-old one, and a severe 5-month-old one with three categories.</p><div class="spec-grid spec-grid-3">${DEMO.map((r, i) => specimenCard(r, { label: ["2 days · 1 category", "40 days · 2 categories", "5 months · severe"][i] })).join("")}</div></div></div>
-          <div class="sys-row"><span class="label">Highlight</span><p>Every report <mark>earns a tree</mark>. The gardener plants it wherever there's room to grow.</p></div>
+          <div class="sys-row"><span class="label">Highlight</span><p>Every report <mark>is one tree</mark>. Trees go wherever there's space.</p></div>
         </section>
 
         <section class="sys-sec"><span class="label">Rules</span>
           <div class="sys-row"><span class="label">Lines</span><p class="t-small">Every border is 1px line grey, never black. Controls have 6px corners. Menus, toasts and the drawer have 10px corners and one soft shadow. No gradients except the pink button.</p></div>
           <div class="sys-row"><span class="label">Hierarchy</span><p class="t-small">One Display per page. Sections use Title. Nothing else is bigger than Body. Figures use Title size in mono.</p></div>
           <div class="sys-row"><span class="label">Colour ratio</span><p class="t-small">About 85% white, 10% ink and moss, 5% colour. If a screen looks colourful, something is wrong.</p></div>
-          <div class="sys-row"><span class="label">Writing</span><p class="t-small">Plain sentences, numbers first. No em dashes. Reports earn trees; the gardener plants them wherever there's room to grow. Never say the tree is planted where you reported, and never name the species. Reporters are keepers, not gardeners.</p></div>
+          <div class="sys-row"><span class="label">Writing</span><p class="t-small">Plain sentences, numbers first. No em dashes. 1 report = 1 tree. Trees go wherever there's space. Never say the tree is planted where you reported, and never name the species. Reporters are keepers, not gardeners.</p></div>
         </section>
       </div>`;
       mountAll($("#v-system"), (id) => DEMO.find((r) => r.id === id), { aspect: 1.15 });

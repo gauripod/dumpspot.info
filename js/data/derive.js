@@ -137,6 +137,11 @@ export const BADGES = [
 ];
 
 export const normName = (s) => (s || "").trim().toLowerCase().replace(/\s+/g, " ");
+// Usernames. New reports are filed under one ("meera_k"); older reports carry free-form names
+// ("Meera K", "Meera #4821"), shown the same way so everyone reads as a username.
+export const toHandle = (v) => (v || "").toLowerCase().replace(/^@/, "").replace(/\s+/g, "_").replace(/[^a-z0-9_.]/g, "").slice(0, 20);
+export const handleOf = (name) => toHandle(normName(name).replace(/\s#(\d{3,5})$/, "_$1")) || normName(name);
+export const atName = (name) => "@" + handleOf(name);
 
 // Full scoreboard across all reports. Pioneer status is global (first report in an area ever).
 export function buildPeople(reports) {

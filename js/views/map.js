@@ -6,7 +6,7 @@ import { hexBin, padBBox, encodeDigipin, formatDigipin } from "../lib/geo.js";
 import { S, on, toggleCat, applyFilters } from "../core/state.js";
 import { CATS, catMeta, sevRank, sevLabel, SEV_COLORS, normName } from "../data/derive.js";
 import { ICONS, catIcon } from "../ui/icons.js";
-import { go, registerView } from "../ui/shell.js";
+import { go, registerView , currentView } from "../ui/shell.js";
 import { mountTimeline } from "./timeline.js";
 import { mapStyle } from "./mapstyle.js";
 import { mountLayers, attachLayers, nearestBins } from "./layers.js";
@@ -23,9 +23,6 @@ export function initMap() {
     <header class="story-head">
       <div class="story-top">
         <p class="kicker" id="s-kicker"></p>
-        <div class="seg" role="tablist" aria-label="Show as">
-          <button class="on" data-goto="map">Story</button><button data-goto="ledger">All reports</button><span class="seg-thumb"></span>
-        </div>
       </div>
       <h1 class="story-h" id="s-h"></h1>
       <p class="story-dek" id="s-dek"></p>
@@ -50,7 +47,7 @@ export function initMap() {
       <div class="scrolly-steps" id="steps">
         <section class="step-card" data-step="overview">
           <p class="label">The city</p>
-          <h2>Where reports gather</h2>
+          <h2>Hotspots</h2>
           <p id="st-overview"></p>
         </section>
         <section class="step-card" data-step="what">
@@ -67,8 +64,7 @@ export function initMap() {
         </section>
         <section class="step-card" data-step="where">
           <p class="label">Where</p>
-          <h2>Where it keeps happening</h2>
-          <p class="sec-dek">Hover a place to see its reach.</p>
+          <h2>Repeat spots</h2>
           <ol class="worst" id="worst"></ol>
         </section>
         <section class="step-card" data-step="compare">
@@ -91,7 +87,7 @@ export function initMap() {
   $("#t-fit").addEventListener("click", () => fitCity(true));
   $("#t-full").addEventListener("click", () => setFull(!full));
   document.addEventListener("keydown", (e) => {
-    if (document.body.dataset.view !== "map" || e.target.matches("input, textarea")) return;
+    if (currentView() !== "map" || e.target.matches("input, textarea")) return;
     if (e.key === "Escape" && full) setFull(false);
     if (e.key.toLowerCase() === "f" && !e.metaKey && !e.ctrlKey) setFull(!full);
   });
@@ -125,7 +121,8 @@ export function initMap() {
 
   registerView("map", {
     enter() {
-      if (!map && S.city) boot();
+      if (!S.city) return void import("./city.js").then((m) => m.openCity());
+      if (!map) boot();
       else if (map) setTimeout(() => map.resize(), 30);
       setTimeout(thumbs, 30);
       renderStory();
@@ -164,10 +161,10 @@ function renderStory() {
     dek = "Bins, air and rain still work. Scroll down.";
   } else if (!n) {
     h = `Nothing reported in ${c.name} yet.`;
-    dek = "Nobody has reported anything here yet.";
+    dek = "Be the first. It takes a minute.";
   } else {
-    h = `${fmtN(n)} spots reported in ${c.name}. ${repeat.length ? `${repeat.length} ${repeat.length === 1 ? "place keeps" : "places keep"} coming back.` : "Each one is on the record."}`;
-    dek = `${story.top ? `${story.top.label} is reported most, in ${Math.round((catCounts[0][1] / n) * 100)}% of reports. ` : ""}${story.place ? `${story.place.name} alone has ${story.place.items.length} reports. ` : ""}${week ? `${week} new this week.` : "Nothing new this week."}`;
+    h = `${fmtN(n)} spots reported in ${c.name}. ${repeat.length ? `${repeat.length} ${repeat.length === 1 ? "place keeps" : "places keep"} coming back.` : ""}`.trim();
+    dek = `${story.top ? `Most common: ${story.top.label.toLowerCase()} (${Math.round((catCounts[0][1] / n) * 100)}%). ` : ""}${story.place ? `${story.place.name} alone has ${story.place.items.length} reports. ` : ""}${week ? `${week} new this week.` : "Nothing new this week."}`;
   }
   $("#s-h").innerHTML = S.offline ? h : esc(h);
   $("#s-dek").textContent = dek;
@@ -176,10 +173,10 @@ function renderStory() {
   const hasData = n > 0;
   $$('.step-card:not([data-step="compare"])').forEach((s) => (s.hidden = !hasData));
   $("#st-overview").textContent = hasData
-    ? `Each circle groups the reports within about half a kilometre. Bigger means more of them, darker means worse. ${((n) => (n === 0 ? "No spot has" : n === 1 ? "One spot has" : n + " spots have"))(clusters.filter((h) => h.items.length >= 3).length)} three or more.`
+    ? `Each circle is the reports within 500 m. Bigger means more, darker means worse.`
     : "";
   $("#st-when").textContent = hasData
-    ? `${week ? `${week} reports came in over the last seven days, marked in rust on the map.` : "Nothing new this week."} Drag across the chart to focus on any stretch of time.`
+    ? "Drag across the chart to zoom into a date range."
     : "";
   $("#fig-legend").hidden = !hasData;
   legendFor(focus);
@@ -247,7 +244,7 @@ function renderCta(n, week, last) {
   $("#cta").innerHTML = S.offline
     ? ""
     : `<h2>${n ? "Seen a spot that isn't here?" : `Be the first in ${esc(c.name)}.`}</h2>
-       <p>${n ? `${week ? `${week} ${week === 1 ? "report" : "reports"} came in this week.` : "No one has reported this week."} The last report was ${ago(last)}. ` : ""}A report takes about a minute: a photo, a pin and your name. It puts the problem on the record for everyone to see, and earns a tree that the gardener plants.</p>
+       <p>${n ? `Last report ${ago(last)}. ` : ""}It takes a minute: a photo, a pin and a username. 1 report = 1 tree.</p>
        <a class="sign sign-report" href="#/report"><svg class="i-plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Report a spot</a>`;
 }
 

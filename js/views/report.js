@@ -1,13 +1,12 @@
 // Report a spot: one question at a time, like a conversation, with the report's own
 // specimen growing beside it as you answer. Same fields, same checks and the same insert as v1.
-import { TREE_LINE } from "../data/site.js";
 import { stamp } from "../ui/brand.js";
-import { specimenCard, mountSpecimen } from "../ui/specimen.js";
+import { mountSpecimen } from "../ui/specimen.js";
 import { $, $$, esc, genId, normLocation, looksLikeAbbr, compressImage, debounce, pad } from "../lib/util.js";
 import { getLocationCode, formatDigipin } from "../lib/geo.js";
 import { checkTextSpam, checkAllImages } from "../lib/spam.js";
 import { S, setRows, rememberMe, myPerson } from "../core/state.js";
-import { CATS, TYPES, SEVS, catMeta, scoreReport, levelFor, BADGES, normName, SEV_COLORS } from "../data/derive.js";
+import { CATS, TYPES, SEVS, catMeta, scoreReport, levelFor, BADGES, normName, SEV_COLORS, toHandle, handleOf, atName } from "../data/derive.js";
 import { fetchReports, uploadPhotos, insertReport } from "../data/db.js";
 import { ICONS } from "../ui/icons.js";
 import { registerView, toast, go } from "../ui/shell.js";
@@ -22,7 +21,7 @@ const STEPS = [
   { k: "place", q: "Where is it?", hint: "Search, or tap the map.", ok: () => !!(val("rspec") && val("rstate") && val("rarea")), why: "Search a place or drop the pin." },
   { k: "what", q: "What kind of mess?", hint: "Pick any. Optional.", ok: () => true },
   { k: "how", q: "How bad is it?", hint: "Optional.", ok: () => true },
-  { k: "you", q: "What should we call you?", hint: "Shown on your report. No sign-up.", ok: () => !!val("rname") && !whoPending(), why: "Add your name." },
+  { k: "you", q: "Pick a username", hint: "Your reports and points add up under it. No email, no password.", ok: () => handleOk(val("rname")) && !whoPending(), why: "Pick a username: 3 to 20 letters, numbers, _ or ." },
 ];
 const val = (id) => $("#" + id)?.value.trim();
 const SCALE = SEVS.slice(0, 3); // Minor, Moderate, Severe: one of them. "Blocking road" is a separate flag.
@@ -86,10 +85,10 @@ export function initReport() {
         </section>
 
         <section class="rf-step" data-k="you">
-          <div class="field rf-name"><label for="rname">Your name</label><input id="rname" maxlength="60" placeholder="Meera" autocomplete="nickname" /></div>
+          <div class="field rf-name"><label for="rname">Username</label><div class="rf-handle"><span aria-hidden="true">@</span><input id="rname" maxlength="60" placeholder="meera_k" autocomplete="username" autocapitalize="none" spellcheck="false" /></div></div>
           <div class="rf-who" id="rf-who" aria-live="polite"></div>
           <dl class="rf-review" id="rf-review"></dl>
-          <button class="sign sign-report sign-xl" id="submit" type="button">Put it on the record ${ICONS.arrow}</button>
+          <button class="sign sign-report sign-xl" id="submit" type="button">Send report ${ICONS.arrow}</button>
         </section>
       </div>
 
@@ -101,13 +100,12 @@ export function initReport() {
     </div>
 
     <aside class="rf-live" aria-label="Your report so far">
-      <div class="rf-live-spec"><div class="spec-mount" id="rf-spec"></div></div>
       <div class="rf-live-row">
         <div><span class="label">Points</span><b class="rf-pts" id="pv-pts">0</b></div>
         <div class="pv-parts" id="pv-parts"></div>
       </div>
       <div class="pv-lvl" id="pv-lvl"></div>
-      <p class="rf-live-note">Your report as a plant. It grows as you fill it in.</p>
+      <p class="rf-live-note">Points add up as you fill it in.</p>
     </aside>
   </div>
   <div id="rp-done" class="rp-done"></div>`;
@@ -143,7 +141,13 @@ export function initReport() {
   spec.addEventListener("input", debounce(() => searchLoc(spec.value), 450));
   document.addEventListener("click", (e) => !e.target.closest(".loc-wrap") && $("#loc-results").classList.remove("open"));
   ["rname", "rstate", "rarea", "rnotes", "rspec"].forEach((id) => $("#" + id).addEventListener("input", preview));
-  $("#rname").addEventListener("input", renderWhoSoon);
+  $("#rname").addEventListener("input", (e) => {
+    // usernames are typed the way they're stored: lowercase, no spaces
+    const el = e.target, v = el.value, clean = toHandle(v);
+    if (v !== clean) el.value = clean;
+    whoChoice = null;
+    renderWhoSoon();
+  });
   $("#rstate").addEventListener("blur", (e) => validateLocationField(e.target.value, "state"));
   $("#rarea").addEventListener("blur", (e) => validateLocationField(e.target.value, "area"));
   $("#pin-gps").addEventListener("click", useGps);
@@ -222,75 +226,78 @@ function step(i, quiet) {
 }
 
 // ── Who is this? ─────────────────────────────────────────────────────
-// Names are the only identity (no accounts, no schema change). Two different people can share a
-// name, so when a typed name already belongs to a keeper we ask: is that you? If not, the new
-// keeper gets a short tag ("Meera #4821") that keeps their points and trees apart. This device
-// remembers the choice, so a returning keeper is recognised without being asked again.
-const base = (n) => normName(n).replace(/\s#\d{3,5}$/, "");
+// There are no accounts (and no schema change): a report row only carries the reporter's name.
+// So the name is a username. Lowercase, no spaces, so "Meera K" and "meera k" can't split one
+// person in two. If it's already in use we ask: is that you? If not, pick another (we suggest a
+// few free ones). This device remembers the username, so next time it's filled in already.
+// Older reports keep the names they were filed under, and matching ignores case, spaces and
+// symbols, so typing "meera" finds the keeper who reported as "Meera".
+const keyOf = handleOf;
 let whoChoice = null; // the exact reporter string the person confirmed
-function matchesFor(name) {
-  const b = base(name);
-  if (!b) return [];
-  return [...S.people.values()].filter((p) => base(p.name) === b).sort((a, z) => z.reports.length - a.reports.length).slice(0, 3);
+function personFor(name) {
+  const k = keyOf(name);
+  if (!k) return null;
+  return [...S.people.values()].filter((p) => keyOf(p.name) === k).sort((a, z) => z.reports.length - a.reports.length)[0] || null;
 }
+// a new username follows the rules; an older name (kept as it was filed) is fine too
+const handleOk = (v) => !!v && (/^[a-z0-9_.]{3,20}$/.test(v) || (!!whoChoice && v === whoChoice) || (!!S.me?.name && v === S.me.name));
+const isMine = (name) => !!S.me?.name && keyOf(S.me.name) === keyOf(name);
 function whoPending() {
   const name = val("rname");
   if (!name) return false;
-  if (whoChoice && normName(whoChoice) === normName(name)) return false;
-  if (S.me?.name && normName(S.me.name) === normName(name)) return false;
-  return matchesFor(name).length > 0 && !/#\d{3,5}$/.test(name);
+  if (whoChoice && keyOf(whoChoice) === keyOf(name)) return false;
+  if (isMine(name)) return false;
+  return !!personFor(name);
 }
-function freshTag(name) {
-  const taken = new Set([...S.people.values()].map((p) => normName(p.name)));
-  for (let i = 0; i < 50; i++) {
-    const t = `${name.replace(/\s#\d{3,5}$/, "").trim()} #${1000 + Math.floor(Math.random() * 9000)}`;
-    if (!taken.has(normName(t))) return t;
-  }
-  return name;
+function suggest(name) {
+  const b = toHandle(name).replace(/[._]?\d+$/, "").slice(0, 13) || "keeper";
+  const taken = new Set([...S.people.values()].map((p) => keyOf(p.name)));
+  const city = toHandle(S.city?.name || "").split(/[_.]/)[0].slice(0, 6);
+  const tries = [city && `${b}_${city}`, `${b}_${new Date().getFullYear() % 100}`, `${b}.${1 + Math.floor(Math.random() * 98)}`, `${b}_${100 + Math.floor(Math.random() * 899)}`];
+  return [...new Set(tries.filter((t) => t && t.length <= 20 && !taken.has(t)))].slice(0, 3);
 }
+const plural = (n, w) => `${n} ${n === 1 ? w : w + "s"}`;
 function renderWho() {
   const box = $("#rf-who"), name = val("rname");
   if (!box) return;
-  if (!name) return (box.innerHTML = "");
-  const me = S.me?.name && normName(S.me.name) === normName(name) ? S.people.get(normName(S.me.name)) : null;
-  if (me) {
-    box.innerHTML = `<div class="who-card who-ok"><b>Welcome back, ${esc(name)}.</b><span>${me.reports.length} ${me.reports.length === 1 ? "report" : "reports"} so far, ${me.level.name}. </span></div>`;
+  if (!name) {
+    box.innerHTML = `<div class="who-card"><b>Why a username?</b><span>We don't keep accounts. Your username is what links your reports, so use the same one every time. This device will remember it.</span></div>`;
     return;
   }
-  if (whoChoice && normName(whoChoice) === normName(name)) {
-    const p = S.people.get(normName(name));
+  const p = personFor(name);
+  if (isMine(name) || (whoChoice && keyOf(whoChoice) === keyOf(name))) {
     box.innerHTML = p
-      ? `<div class="who-card who-ok"><b>Got it, you're ${esc(name)}.</b><span>Report no. ${p.reports.length + 1}.</span></div>`
-      : `<div class="who-card who-ok"><b>You'll appear as ${esc(name)}.</b><span>So your points don't mix with the other ${esc(name.replace(/\s#\d+$/, ""))}.</span></div>`;
+      ? `<div class="who-card who-ok"><b>Welcome back, ${esc(atName(p.name))}.</b><span>${plural(p.reports.length, "report")} so far, ${esc(p.level.name)}. This one makes ${p.reports.length + 1}.</span></div>`
+      : `<div class="who-card who-ok"><b>@${esc(name)} is yours.</b><span>Use it again next time and your reports add up.</span></div>`;
     return;
   }
-  const m = matchesFor(name);
-  if (!m.length || /#\d{3,5}$/.test(name)) {
-    box.innerHTML = `<div class="who-card"><b>New here. Welcome.</b><span>First report, first tree.</span></div>`;
-    return;
-  }
-  box.innerHTML = `<div class="who-card who-ask"><b>${m.length === 1 ? `There's already a keeper called ${esc(m[0].name)}.` : `There are keepers called ${esc(name)}.`} Is that you?</b>
-    <div class="who-opts">${m
-      .map((p, i) => {
-        const last = p.reports.slice().sort((a, z) => new Date(z.ts) - new Date(a.ts))[0];
-        return `<button type="button" class="who-opt" data-i="${i}"><b>That's me</b><span>${esc(p.name)} · ${p.reports.length} ${p.reports.length === 1 ? "report" : "reports"}${last ? `, last in ${esc(last.area)}` : ""}</span></button>`;
-      })
-      .join("")}
-      <button type="button" class="who-opt who-new"><b>I'm someone else</b><span>We'll add a number to your name</span></button></div></div>`;
-  $$(".who-opt[data-i]", box).forEach((b) =>
-    b.addEventListener("click", () => {
-      whoChoice = m[+b.dataset.i].name;
-      $("#rname").value = whoChoice;
+  if (p) {
+    const last = p.reports.slice().sort((a, z) => new Date(z.ts) - new Date(a.ts))[0];
+    const alt = suggest(name);
+    box.innerHTML = `<div class="who-card who-ask"><b>${esc(atName(p.name))} already has ${plural(p.reports.length, "report")}${last ? `, the last in ${esc(last.area)}` : ""}. Is that you?</b>
+      <div class="who-opts"><button type="button" class="who-opt who-me"><b>Yes, that's me</b><span>Add this report to theirs</span></button></div>
+      ${alt.length ? `<div class="who-alt"><span>Not you? These are free:</span>${alt.map((a) => `<button type="button" class="who-sug" data-h="${esc(a)}">@${esc(a)}</button>`).join("")}</div>` : ""}</div>`;
+    $(".who-me", box).addEventListener("click", () => {
+      whoChoice = p.name;
+      $("#rname").value = p.name;
       renderWho();
       preview();
-    }),
-  );
-  $(".who-new", box).addEventListener("click", () => {
-    whoChoice = freshTag(name);
-    $("#rname").value = whoChoice;
-    renderWho();
-    preview();
-  });
+    });
+    $$(".who-sug", box).forEach((b) =>
+      b.addEventListener("click", () => {
+        whoChoice = b.dataset.h;
+        $("#rname").value = b.dataset.h;
+        renderWho();
+        preview();
+      }),
+    );
+    return;
+  }
+  if (!handleOk(name)) {
+    box.innerHTML = `<div class="who-card"><b>${name.length < 3 ? "A bit longer" : "Letters, numbers, _ and . only"}</b><span>3 to 20 characters, like meera_k.</span></div>`;
+    return;
+  }
+  box.innerHTML = `<div class="who-card who-ok"><b>@${esc(name)} is free.</b><span>Your first report. Use the same username next time and your reports add up.</span></div>`;
 }
 const renderWhoSoon = debounce(renderWho, 250);
 
@@ -513,7 +520,7 @@ function preview() {
 async function submit() {
   const btn = $("#submit");
   const reset = () => {
-    btn.innerHTML = `Put it on the record ${ICONS.arrow}`;
+    btn.innerHTML = `Send report ${ICONS.arrow}`;
     btn.disabled = false;
   };
   if (S.offline) return toast("Reports are offline, so this can't be saved yet. Try again later.", "err");
@@ -521,10 +528,14 @@ async function submit() {
   const state = normLocation($("#rstate").value);
   const area = normLocation($("#rarea").value);
   const specific = normLocation($("#rspec").value);
-  if (!name || !state || !area || !specific) return toast("Fill in name, state, area and location.", "err");
+  if (!name || !state || !area || !specific) return toast("Fill in a username, state, area and location.", "err");
+  if (!handleOk(name) && !whoPending()) {
+    step(STEPS.length - 1);
+    return toast("Pick a username: 3 to 20 letters, numbers, _ or .", "err");
+  }
   if (whoPending()) {
     step(STEPS.length - 1);
-    return toast("Pick one: is that you, or someone else?", "err");
+    return toast("That username is taken. Is it you, or pick another?", "err");
   }
   if (!F.files.length) return toast("Add at least one photo.", "err");
   const notes = $("#rnotes").value.trim();
@@ -619,22 +630,19 @@ function celebrate(id, name, beforeBadges) {
   el.innerHTML = `
     <div class="done-stamp stamp-press">${stamp({ line: `RECORDED · ${(S.city?.name || "DUMPSPOT").toUpperCase()} · TREE NO. ${pad(t?.n || 0)} · ${new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase()} ·` })}</div>
     <p class="label">Pinned · ${esc(id)}${S.sample ? " · sample mode, not saved" : ""}</p>
-    <h1 class="page-h">Tree <em>#${pad(t?.n || 0)}</em> earned.</h1>
-    <p class="lede">It's on the map. ${esc(TREE_LINE().split(". ")[1])}</p>
+    <h1 class="page-h">Report sent.</h1>
+    <p class="lede">It's on the map now. That's tree no. ${pad(t?.n || 0)} to plant. Planting starts soon.</p>
     <div class="done-stats">
       <div class="stat stat-leaf"><span class="stat-l">Points</span><b class="stat-v">+${pts?.total || 0}</b></div>
       <div class="stat"><span class="stat-l">Your total</span><b class="stat-v">${me?.pts || 0}</b></div>
       <div class="stat"><span class="stat-l">Level</span><b class="stat-v stat-sm">${esc(me?.level.name || "")}</b></div>
     </div>
     ${newBadges.length ? `<div class="done-badges"><p class="label">New badge${newBadges.length > 1 ? "s" : ""}</p>${newBadges.map((b) => `<span class="badge-pill">${esc(b.name)}</span>`).join("")}</div>` : ""}
-    ${S.all.find((x) => x.id === id) ? `<div class="done-spec"><p class="label">Your report, as a plant</p>${specimenCard(S.all.find((x) => x.id === id))}</div>` : ""}
     <div class="done-actions">
-      <a class="sign" href="#/r/${encodeURIComponent(id)}">See it on the map</a>
+      <a class="sign" href="#/r/${encodeURIComponent(id)}">Open your report</a>
       <a class="plate-btn" href="#/garden">Visit the garden</a>
       <button class="plate-btn" id="again">Report another</button>
     </div>`;
-  const mount = el.querySelector(".spec-mount");
-  if (mount) mountSpecimen(mount, S.all.find((x) => x.id === id), { aspect: 0.85 });
   sessionStorage.setItem("ds.focusTree", t?.n);
   $("#again").addEventListener("click", resetForm);
   window.scrollTo({ top: 0 });

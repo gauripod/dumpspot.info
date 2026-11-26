@@ -2,11 +2,10 @@
 import { $, esc, fmtTs, pad, ago } from "../lib/util.js";
 import { formatDigipin } from "../lib/geo.js";
 import { S } from "../core/state.js";
-import { catMeta, sevRank, sevLabel, SEV_COLORS, RULES } from "../data/derive.js";
+import { catMeta, sevRank, sevLabel, SEV_COLORS, RULES, atName } from "../data/derive.js";
 import { ICONS, catIcon } from "../ui/icons.js";
-import { registerView, toast } from "../ui/shell.js";
+import { registerView, toast, currentView, closeReport } from "../ui/shell.js";
 import { flyToReport, highlight } from "./map.js";
-import { specimenCard, mountSpecimen } from "../ui/specimen.js";
 
 let openId = null, unmount = null;
 
@@ -15,9 +14,7 @@ export function initDetail() {
   registerView("detail", { enter: open, leave: hide });
 }
 
-function close() {
-  if (location.hash.startsWith("#/r/")) history.length > 1 ? history.back() : (location.hash = "/map");
-}
+const close = closeReport;
 
 function hide() {
   if (!openId) return;
@@ -32,70 +29,57 @@ function hide() {
 function open(id) {
   const r = S.all.find((x) => x.id === id);
   if (!r) {
-    if (S.all.length) toast("That report could not be found.", "err");
+    // data still loading: this runs again when it arrives
+    if (!S.all.length) return;
+    toast("That report could not be found.", "err");
+    hide();
+    location.replace("#/reports");
     return;
   }
   openId = id;
-  const t = S.treeById.get(id);
-  const pts = S.reportPts.get(id);
   const s = sevRank(r.sev);
+  const cats = r.cats.length ? r.cats : ["Mixed / general"];
+  const when = new Date(r.ts);
   const photos = r.photos.length
-    ? `<div class="dr-photos n${Math.min(r.photos.length, 6)}">${r.photos
-        .slice(0, 6)
-        .map((p, i) => `<a href="${esc(p)}" target="_blank" rel="noopener" style="--d:${i * 50}ms"><img src="${esc(p)}" alt="Photo ${i + 1} of the reported spot" loading="lazy"></a>`)
-        .join("")}</div>`
-    : `<div class="dr-nophoto">${ICONS.photo}<span class="mono">No photo</span></div>`;
-  const ruleLabel = (k) => RULES.find((x) => x.k === k)?.label || k;
+    ? `<div class="dr-gallery n${Math.min(r.photos.length, 4)}">${r.photos
+        .slice(0, 4)
+        .map((p, i) => `<a href="${esc(p)}" target="_blank" rel="noopener"><img src="${esc(p)}" alt="Photo ${i + 1} of the reported spot" loading="${i ? "lazy" : "eager"}" onerror="this.closest('a').remove()"></a>`)
+        .join("")}${r.photos.length > 4 ? `<span class="dr-more">+${r.photos.length - 4}</span>` : ""}</div>`
+    : `<div class="dr-nophoto">${ICONS.photo}<span>No photo</span></div>`;
+  const osm = `https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=18/${r.lat}/${r.lng}`;
+  // Order: what you can see, then what and where, then the facts, then the person's own words,
+  // then the exact location. Nothing decorative.
   $("#drawer").innerHTML = `
     <div class="dr-top">
-      <span class="mono dr-id">${esc(r.id)}</span>
+      <button class="dr-x" id="dr-close" aria-label="Close (Esc)">${ICONS.close}</button>
       <div class="dr-actions">
-        <button class="icon-plate" id="dr-copy" title="Copy link">${ICONS.share}</button>
-        <a class="icon-plate" href="https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=18/${r.lat}/${r.lng}" target="_blank" rel="noopener" title="Open in OpenStreetMap">${ICONS.ext}</a>
-        <button class="icon-plate" id="dr-close" title="Close (Esc)">${ICONS.close}</button>
+        <button class="dr-act" id="dr-copy">${ICONS.share}<span>Share</span></button>
+        <a class="dr-act" href="${osm}" target="_blank" rel="noopener">${ICONS.ext}<span>Open map</span></a>
       </div>
     </div>
     <div class="dr-scroll">
       ${photos}
       <div class="dr-body">
-        <p class="label">${esc(r.area)}, ${esc(r.state)}</p>
         <h2 class="dr-title">${esc(r.specific)}</h2>
-        <p class="mono dr-meta">${esc(fmtTs(r.ts))} · by ${esc(r.reporter)}</p>
+        <p class="dr-place">${esc(r.area)}, ${esc(r.state)}</p>
 
-        <div class="dr-sev"><span class="dr-sev-bar">${[1, 2, 3, 4].map((i) => `<i style="background:${i <= s ? SEV_COLORS[s] : "var(--line)"}"></i>`).join("")}</span><span class="mono">${sevLabel(s)}</span></div>
+        <dl class="dr-facts">
+          <div><dt>Kind</dt><dd class="dr-kinds">${cats.map((c) => `<span>${catIcon(c)}${esc(catMeta(c).label)}</span>`).join("")}</dd></div>
+          <div><dt>Severity</dt><dd><span class="dr-sevpill" style="--c:${SEV_COLORS[s]}">${s ? sevLabel(s) : "Not rated"}</span>${r.sev.length > 1 ? `<small>${r.sev.map(esc).join(", ")}</small>` : ""}</dd></div>
+          <div><dt>Reported</dt><dd>${Date.now() - when < 7 * 864e5 ? `${esc(ago(r.ts))}<small>` : "<span>"}${when.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}, ${when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}${Date.now() - when < 7 * 864e5 ? "</small>" : "</span>"}</dd></div>
+          <div><dt>By</dt><dd>${esc(atName(r.reporter))}</dd></div>
+          ${r.type.length ? `<div class="dr-wide"><dt>Site</dt><dd>${r.type.map(esc).join(", ")}</dd></div>` : ""}
+        </dl>
 
-        <div class="dr-sec dr-spec"><p class="label">Specimen · drawn from this report</p>${specimenCard(r)}</div>
+        ${r.notes ? `<blockquote class="dr-note">${esc(r.notes)}</blockquote>` : ""}
 
-        ${r.cats.length ? `<div class="dr-sec"><p class="label">Category</p><div class="dr-cats">${r.cats.map((c) => `<span class="cat-pill" style="--c:${catMeta(c).color}">${catIcon(c)}${esc(c)}</span>`).join("")}</div></div>` : ""}
-        ${r.type.length ? `<div class="dr-sec"><p class="label">Type of site</p><div class="dr-tags">${r.type.map((x) => `<span class="tagx">${esc(x)}</span>`).join("")}</div></div>` : ""}
-        ${r.sev.length ? `<div class="dr-sec"><p class="label">Severity tags</p><div class="dr-tags">${r.sev.map((x) => `<span class="tagx">${esc(x)}</span>`).join("")}</div></div>` : ""}
-        ${r.notes ? `<div class="dr-sec"><p class="label">Notes</p><p class="dr-notes">${esc(r.notes)}</p></div>` : ""}
-
-        <div class="dr-sec dr-codes">
-          <div><p class="label">Coordinates</p><p class="mono">${(+r.lat).toFixed(6)}, ${(+r.lng).toFixed(6)}</p></div>
-          ${r.digipin ? `<div><p class="label">DigiPin</p><p class="mono">${esc(formatDigipin(r.digipin))}</p></div>` : ""}
-          ${r.pluscode ? `<div><p class="label">Plus Code</p><p class="mono">${esc(r.pluscode)}</p></div>` : ""}
+        <div class="dr-loc">
+          <div><dt>Coordinates</dt><dd class="mono">${(+r.lat).toFixed(5)}, ${(+r.lng).toFixed(5)}</dd></div>
+          ${r.digipin ? `<div><dt>DigiPin</dt><dd class="mono">${esc(formatDigipin(r.digipin))}</dd></div>` : ""}
+          <div><dt>Report ID</dt><dd class="mono">${esc(r.id)}</dd></div>
         </div>
-
-        ${
-          t
-            ? `<a class="dr-tree" href="#/garden" data-tree="${t.n}">
-          <span class="dr-tree-n">${pad(t.n)}</span>
-          <span class="dr-tree-b"><span class="label">This report earned a tree</span><b>See it in the garden</b><i class="mono">${esc(t.stage.name)}</i></span>
-          <span class="dr-tree-ico" style="color:var(--moss)">${ICONS.tree}</span></a>`
-            : ""
-        }
-        ${
-          pts
-            ? `<div class="dr-sec"><p class="label">Points earned · ${pts.total}</p><div class="dr-pts">${pts.parts
-                .map(([k, v]) => `<span class="mono"><b>+${v}</b> ${esc(ruleLabel(k))}</span>`)
-                .join("")}</div></div>`
-            : ""
-        }
       </div>
     </div>`;
-  unmount?.();
-  unmount = mountSpecimen($("#drawer .spec-mount"), r, { aspect: 0.72 });
   $("#drawer").classList.add("on");
   $("#scrim").classList.add("on");
   $("#dr-close").addEventListener("click", close);
@@ -107,6 +91,5 @@ function open(id) {
       toast(location.href);
     }
   });
-  $(".dr-tree")?.addEventListener("click", () => sessionStorage.setItem("ds.focusTree", t.n));
-  if (document.body.dataset.view === "map") flyToReport(r);
+  if (currentView() === "map") flyToReport(r);
 }

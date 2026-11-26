@@ -50,30 +50,62 @@ export function initCity() {
     if (open && e.key === "Escape" && S.city && document.activeElement !== q) closeCity();
   });
   $("#city-locate").addEventListener("click", locate);
+  // Skip the city: see every report, everywhere.
+  $("#city-all").addEventListener("click", () => {
+    closeCity();
+    location.hash = "/reports";
+  });
   refreshCityData();
 }
 
 export function refreshCityData() {
-  const tot = $("#city-total"), tr = $("#city-trees");
+  const tot = $("#city-total"), tr = $("#city-trees"), alln = $("#city-all-n");
+  if (alln) alln.textContent = S.all.length ? `${fmtN(S.all.length)} ${S.all.length === 1 ? "report" : "reports"}, every city` : "Every report, everywhere";
   if (tot) tot.textContent = fmtN(S.all.length);
   if (tr) tr.textContent = fmtN(S.trees.length);
   globe?.setReports(S.all);
   const all = cityList();
-  const chips = all.slice(0, 10);
+  // Cities with reports first (busiest first), else the major cities.
+  const chips = all.filter((c) => c.count).length ? all.filter((c) => c.count) : all.slice(0, 10);
   // Every city gets a bubble on the globe (with its count when there are reports); clicking dives in.
   globe?.setMarkers(all.slice(0, 40), pick);
-  $("#city-chips").innerHTML = chips.length
-    ? chips
-        .map(
-          (c, i) => `<button class="city-chip" data-i="${i}" style="--d:${i * 40}ms">
-          <span class="city-chip-name">${esc(c.name)}</span>${c.count ? `<span class="shield">${c.count}</span>` : ""}</button>`,
-        )
-        .join("")
-    : "";
+  chipList = chips;
+  page = 0;
   $("#city-chips-wrap").hidden = !chips.length;
-  $("#city-chips-wrap .label").textContent = chips.some((c) => c.count) ? "Cities with reports" : "Cities";
-  $("#city-chips").querySelectorAll(".city-chip").forEach((b) => b.addEventListener("click", () => pick(chips[+b.dataset.i])));
+  $("#city-chips-wrap .label").textContent = chips.some((c) => c.count) ? `Cities with reports · ${chips.length}` : "Cities";
+  renderChips();
 }
+
+// The cities sit as pills in the space there is. No scrolling: whatever doesn't fit folds into a
+// "+N more" pill that shows the next set, and the last set leads back to the busiest.
+let chipList = [], page = 0, starts = [0];
+function renderChips() {
+  const box = $("#city-chips");
+  if (!box || !chipList.length) return;
+  const start = starts[page] || 0;
+  const pill = (c, i) => `<button class="city-chip" data-i="${i}" title="${esc([c.name, c.state].filter(Boolean).join(", "))}" style="--d:${Math.min(i - start, 14) * 22}ms">
+      <span class="city-chip-name">${esc(c.name)}</span>${c.count ? `<span class="shield">${c.count}</span>` : ""}</button>`;
+  const more = (n) => `<button class="city-chip city-more" data-more>${n ? `+${n} more` : "Back to busiest"}</button>`;
+  // lay out everything left, then drop pills from the end until the "more" pill fits too
+  let end = chipList.length;
+  const draw = () => {
+    const rest = chipList.length - end;
+    box.innerHTML = chipList.slice(start, end).map((c, k) => pill(c, start + k)).join("") + (rest || page ? more(rest) : "");
+  };
+  draw();
+  const fits = () => {
+    const bottom = box.getBoundingClientRect().bottom + 1;
+    return [...box.children].every((el) => el.getBoundingClientRect().bottom <= bottom);
+  };
+  while (!fits() && end > start + 1) end--, draw();
+  starts[page + 1] = end;
+  box.querySelectorAll(".city-chip[data-i]").forEach((b) => b.addEventListener("click", () => pick(chipList[+b.dataset.i])));
+  box.querySelector("[data-more]")?.addEventListener("click", () => {
+    page = end < chipList.length ? page + 1 : 0;
+    renderChips();
+  });
+}
+addEventListener("resize", debounce(() => open && ((page = 0), renderChips()), 150));
 
 export function openCity() {
   open = true;
@@ -81,8 +113,10 @@ export function openCity() {
   el.classList.add("on");
   el.classList.remove("leaving");
   document.body.classList.add("city-open");
-  $("#city-close").hidden = !S.city;
+  $("#city-close").hidden = false;
   globe?.start();
+  page = 0;
+  requestAnimationFrame(renderChips);
   setTimeout(() => $("#city-q").focus(), 350);
 }
 
@@ -142,11 +176,16 @@ async function search(q) {
 
 function renderResults() {
   const box = $("#city-results");
+  box.onclick = (e) => {
+    if (!e.target.closest(".city-res-all")) return;
+    closeCity();
+    location.hash = "/reports";
+  };
   if (!results.length) {
     box.innerHTML = `<div class="city-res-msg mono">No city found. Try the full name.</div>`;
     return;
   }
-  box.innerHTML = results
+  box.innerHTML = `<div class="city-res city-res-all" role="option"><span class="city-res-name">All reports</span><span class="city-res-sub mono">Every city</span><span class="city-res-n"></span></div>` + results
     .map(
       (c, i) => `<div class="city-res ${i === active ? "on" : ""}" role="option" data-i="${i}">
         <span class="city-res-name">${esc(c.name)}</span>
@@ -154,7 +193,7 @@ function renderResults() {
         <span class="city-res-n">${c.count ? `<span class="shield">${c.count}</span>` : ""}</span></div>`,
     )
     .join("");
-  box.querySelectorAll(".city-res").forEach((el) => {
+  box.querySelectorAll(".city-res[data-i]").forEach((el) => {
     el.addEventListener("mouseenter", () => {
       active = +el.dataset.i;
       box.querySelectorAll(".city-res").forEach((x) => x.classList.toggle("on", x === el));

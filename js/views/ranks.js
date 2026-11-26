@@ -1,8 +1,8 @@
 // Ranks: points, levels and badges, all computed from reports, keyed by reporter name.
 import { $, $$, esc, pad, ago, fmtN } from "../lib/util.js";
 import { S, on, myPerson, rememberMe } from "../core/state.js";
-import { RULES, LEVELS, BADGES, normName } from "../data/derive.js";
-import { registerView } from "../ui/shell.js";
+import { RULES, LEVELS, BADGES, normName, atName } from "../data/derive.js";
+import { registerView , currentView } from "../ui/shell.js";
 import { inCity } from "../lib/geo.js";
 
 let scope = "city";
@@ -33,7 +33,7 @@ export function initRanks() {
     <header class="page-head">
       <p class="label">You and your city</p>
       <h1 class="page-h">Points for <em>proof.</em></h1>
-      <p class="lede">More detail, more points: photos, notes, an exact pin. No account. Points go to the name you use.</p>
+      <p class="lede">More detail, more points: photos, notes, an exact pin. No account. Points go to your username.</p>
     </header>
     <div class="rk-grid">
       <div class="rk-me panel" id="rk-me"></div>
@@ -57,7 +57,7 @@ export function initRanks() {
       render();
     }),
   );
-  on("data", () => document.body.dataset.view === "ranks" && render());
+  on("data", () => currentView() === "ranks" && render());
   registerView("ranks", { enter: render });
 }
 
@@ -84,10 +84,10 @@ function render() {
         .map(
           (p, i) => `<li class="brow ${p.key === meKey ? "me" : ""}" style="--d:${Math.min(i, 20) * 22}ms">
         <span class="brow-r mono">${pad(i + 1, 2)}</span>
-        <span class="brow-n"><b>${esc(p.name)}</b><small class="mono">${esc(p.level.name)} · ${scope === "city" ? p.cityN : p.reports.length} reports · ${p.badges.size} badges</small></span>
+        <span class="brow-n"><b>${esc(atName(p.name))}</b><small class="mono">${esc(p.level.name)} · ${((k) => `${k} ${k === 1 ? "report" : "reports"}`)(scope === "city" ? p.cityN : p.reports.length)} · ${p.badges.size} ${p.badges.size === 1 ? "badge" : "badges"}</small></span>
         <span class="brow-bar"><i style="width:${(pts(p) / max) * 100}%"></i></span>
         <span class="brow-p mono">${fmtN(pts(p))}</span>
-        <button class="brow-claim mono" data-name="${esc(p.name)}" title="This is me">${p.key === meKey ? "you" : "me?"}</button></li>`,
+        <button class="brow-claim mono" data-name="${esc(p.name)}" aria-label="${p.key === meKey ? "This is you" : `I am ${esc(atName(p.name))}`}">${p.key === meKey ? "You" : "That's me"}</button></li>`,
         )
         .join("")
     : `<li class="muted pad">No one yet. Report something and you're first.</li>`;

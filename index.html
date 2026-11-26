@@ -35,7 +35,7 @@
         <span class="city-stamp" data-stamp></span>
         <p class="city-tag">Report trash on your street.<br /><span>1 report = 1 tree.</span></p>
       </div>
-      <span class="city-meta"><span><b id="city-total">0</b> Reports</span><span><b id="city-trees">0</b> Trees</span></span>
+      <span class="city-meta"><span><b id="city-total">0</b> Reports</span><span><b id="city-trees">0</b> Trees to plant</span></span>
     </div>
     <div class="city-main">
       <h1 id="city-title" class="city-h">Pick your city</h1>
@@ -46,6 +46,11 @@
         <button id="city-locate" class="city-locate" type="button" title="Use my location">Near me</button>
         <div id="city-results" class="city-results" role="listbox"></div>
       </div>
+      <button id="city-all" class="city-all" type="button">
+        <span class="city-all-ico" data-icon="globe"></span>
+        <span><b>All reports</b><small id="city-all-n">Every report, everywhere</small></span>
+        <span class="city-all-go" data-icon="arrow"></span>
+      </button>
       <div id="city-chips-wrap" class="city-sugg">
         <p class="label">Cities with reports</p>
         <div id="city-chips" class="city-chips"></div>
@@ -65,7 +70,8 @@
   </div>
   <nav class="tabs" aria-label="Main">
     <span class="tab-ink" aria-hidden="true"></span>
-    <button class="tab" data-go="map" data-also="ledger">Explore</button>
+    <button class="tab" data-go="map">Explore</button>
+    <button class="tab" data-go="reports">Reports</button>
     <button class="tab" data-go="garden">Garden</button>
   </nav>
   <div class="bar-right">
@@ -76,7 +82,7 @@
         <a role="menuitem" href="#/study"><span class="mi" data-icon="flask"></span><span><b>Research study</b><small>Map, dashboard or 3D?</small></span></a>
         <a role="menuitem" href="#/system"><span class="mi" data-icon="palette"></span><span><b>Design system</b><small>Colour, type and components</small></span></a>
         <a role="menuitem" href="#/credits"><span class="mi" data-icon="code"></span><span><b>Credits</b><small>The tools and data behind it</small></span></a>
-        <div class="menu-keys"><span><kbd>E</kbd>Explore</span><span><kbd>G</kbd>Garden</span><span><kbd>R</kbd>Report</span><span><kbd>C</kbd>City</span></div>
+        <div class="menu-keys"><span><kbd>E</kbd>Explore</span><span><kbd>L</kbd>Reports</span><span><kbd>G</kbd>Garden</span><span><kbd>R</kbd>Report</span></div>
       </div>
     </div>
     <button class="sign sign-report" data-go="report"><svg class="i-plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Report a spot</span></button>
@@ -87,7 +93,7 @@
 
 <main>
   <section class="view" data-view="map" id="v-map"></section>
-  <section class="view" data-view="ledger" id="v-ledger"></section>
+  <section class="view" data-view="reports" id="v-ledger"></section>
   <section class="view" data-view="garden" id="v-garden"></section>
   <section class="view" data-view="ranks" id="v-ranks"></section>
   <section class="view" data-view="report" id="v-report"></section>

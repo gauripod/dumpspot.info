@@ -38,9 +38,15 @@ for (const [name, path] of [
     bad(`${name}: ${e.message}`);
   }
 }
+// Photos: visitors can't read bucket settings, so fetch one real photo the way the site does.
 try {
-  const r = await fetch(base + "/storage/v1/bucket/report-photos", { headers: H });
-  r.ok ? ok("report-photos bucket exists") : bad(`report-photos bucket: HTTP ${r.status}`);
+  const rows = await (await fetch(base + "/rest/v1/report_photos?select=url&limit=1", { headers: H })).json();
+  const url = rows?.[0]?.url;
+  if (!url) ok("no photos yet to test");
+  else {
+    const r = await fetch(url, { method: "HEAD" });
+    r.ok ? ok(`photos load (${r.headers.get("content-type") || "image"})`) : bad(`photo URL: HTTP ${r.status}`);
+  }
 } catch (e) {
-  bad("storage: " + e.message);
+  bad("photos: " + e.message);
 }

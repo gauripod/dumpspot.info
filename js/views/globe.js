@@ -129,7 +129,7 @@ export function createGlobe(canvas) {
     if (!faced && list[0]) {
       faced = true;
       const v = ll2v(list[0].lat, list[0].lng, 1);
-      spin.rotation.y = Math.atan2(-v.x, v.z) - 0.35;
+      spin.rotation.y = Math.atan2(-v.x, v.z);
       world.rotation.x = Math.asin(v.y) * 0.8;
     }
     layer.innerHTML = "";

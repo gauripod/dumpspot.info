@@ -7,7 +7,7 @@ import { $, $$, esc, store, pad, fmtN } from "../lib/util.js";
 import { S, on } from "../core/state.js";
 import { CATS, catMeta, sevRank, SEV_COLORS } from "../data/derive.js";
 import { hexBin, haversine } from "../lib/geo.js";
-import { registerView } from "../ui/shell.js";
+import { registerView , currentView } from "../ui/shell.js";
 import { mapStyle } from "./mapstyle.js";
 import { makeSample } from "../data/sample.js";
 import { citiesFromData } from "../data/derive.js";
@@ -44,7 +44,7 @@ let ses = null, step = 0, task = null, tStart = 0, ix = 0, smap = null, answerMa
 
 export function initStudy() {
   registerView("study", { enter: render, leave: () => {} });
-  on("data", () => document.body.dataset.view === "study" && !ses && render());
+  on("data", () => currentView() === "study" && !ses && render());
 }
 
 // ── Ground truth ──────────────────────────────────────────────────────
