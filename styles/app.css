@@ -2202,3 +2202,5 @@ body[data-view="report"] .bar .sign-report, body.hero-on[data-view="home"] .bar 
   .garden .gd-soon { top: 68px; padding-top: 0; }
   .garden .gd-soon p { display: none; }
 }
+/* The logo is there from the first frame. */
+.bar .brand-mark .spot { animation: none; }
