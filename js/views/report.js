@@ -1,5 +1,6 @@
 // Report a spot: one question at a time, like a conversation, with the report's own
 // specimen growing beside it as you answer. Same fields, same checks and the same insert as v1.
+import { badge } from "../ui/badges.js";
 import { stamp } from "../ui/brand.js";
 import { mountSpecimen } from "../ui/specimen.js";
 import { $, $$, esc, genId, normLocation, looksLikeAbbr, compressImage, debounce, pad } from "../lib/util.js";
@@ -12,6 +13,7 @@ import { ICONS } from "../ui/icons.js";
 import { registerView, toast, go } from "../ui/shell.js";
 
 const F = { type: [], sev: [], cats: [], files: [], lat: null, lng: null, flagged: new Set() };
+const here = () => (S.city.all ? null : S.city); // a real city, if one is picked
 let pinMap = null, pinMarker = null, cur = 0, liveOff = null;
 const DRAFT_ID = "draft-" + Math.random().toString(36).slice(2, 8);
 
@@ -35,7 +37,7 @@ export function initReport() {
         <span class="rf-rail-fill" id="rf-fill"></span>
       </nav>
 
-      <header class="rf-head"><p class="rf-n" id="rf-n"></p><h1 class="rf-q" id="rf-q"></h1><p class="rf-hint" id="rf-hint"></p></header>
+      <header class="rf-head"><h1 class="rf-q" id="rf-q"></h1><p class="rf-hint" id="rf-hint"></p></header>
       <div class="rf-stage" id="rf-stage">
         <section class="rf-step" data-k="photo">
           <label class="rf-drop" id="drop">
@@ -102,10 +104,8 @@ export function initReport() {
     <aside class="rf-live" aria-label="Your report so far">
       <div class="rf-live-row">
         <div><span class="label">Points</span><b class="rf-pts" id="pv-pts">0</b></div>
-        <div class="pv-parts" id="pv-parts"></div>
       </div>
       <div class="pv-lvl" id="pv-lvl"></div>
-      <p class="rf-live-note">Points add up as you fill it in.</p>
     </aside>
   </div>
   <div id="rp-done" class="rp-done"></div>`;
@@ -164,9 +164,11 @@ export function initReport() {
 
   registerView("report", {
     enter() {
-      if (!S.city) return;
-      if (!$("#rstate").value && S.city.state) $("#rstate").value = S.city.state;
-      if (!$("#rarea").value) $("#rarea").value = S.city.name;
+      // a city is handy here but not required
+      if (here()) {
+        if (!$("#rstate").value && here().state) $("#rstate").value = here().state;
+        if (!$("#rarea").value) $("#rarea").value = here().name;
+      }
       if (!$("#rname").value && S.me?.name) $("#rname").value = S.me.name;
       step(cur, true);
       preview();
@@ -202,7 +204,6 @@ function step(i, quiet) {
     el.classList.toggle("on", on);
     if (on) el.style.setProperty("--dir", dir);
   });
-  $("#rf-n").textContent = `Step ${i + 1} of ${STEPS.length}`;
   const head = $(".rf-head");
   head.classList.remove("swap");
   void head.offsetWidth;
@@ -216,7 +217,7 @@ function step(i, quiet) {
   $("#rf-fill").style.transform = `scaleX(${i / (STEPS.length - 1)})`;
   $("#rf-back").style.visibility = i ? "visible" : "hidden";
   $("#rf-next").hidden = i === STEPS.length - 1;
-  if (st.k === "place") setTimeout(() => (pinMap ? pinMap.resize() : initPinMap(F.lat ?? S.city.lat, F.lng ?? S.city.lng, F.lat == null ? 12.5 : 17)), 40);
+  if (st.k === "place") setTimeout(() => (pinMap ? pinMap.resize() : initPinMap(F.lat ?? here()?.lat ?? 22.5, F.lng ?? here()?.lng ?? 79, F.lat != null ? 17 : here() ? 12.5 : 3.6)), 40);
   if (st.k === "you") review(), renderWho();
   if (!quiet) {
     const first = $(`.rf-step.on input:not([type=file]), .rf-step.on textarea`);
@@ -252,7 +253,7 @@ function whoPending() {
 function suggest(name) {
   const b = toHandle(name).replace(/[._]?\d+$/, "").slice(0, 13) || "keeper";
   const taken = new Set([...S.people.values()].map((p) => keyOf(p.name)));
-  const city = toHandle(S.city?.name || "").split(/[_.]/)[0].slice(0, 6);
+  const city = toHandle(here()?.name || "").split(/[_.]/)[0].slice(0, 6);
   const tries = [city && `${b}_${city}`, `${b}_${new Date().getFullYear() % 100}`, `${b}.${1 + Math.floor(Math.random() * 98)}`, `${b}_${100 + Math.floor(Math.random() * 899)}`];
   return [...new Set(tries.filter((t) => t && t.length <= 20 && !taken.has(t)))].slice(0, 3);
 }
@@ -317,15 +318,15 @@ function review() {
 async function searchLoc(q) {
   const box = $("#loc-results");
   if (q.length < 3) return box.classList.remove("open");
-  box.innerHTML = `<div class="loc-msg mono">Searching ${esc(S.city?.name || "")}…</div>`;
+  box.innerHTML = `<div class="loc-msg mono">Searching ${esc(here()?.name || "")}…</div>`;
   box.classList.add("open");
   try {
-    const b = S.city?.bbox;
+    const b = here()?.bbox;
     const vb = b ? `&viewbox=${b[0]},${b[3]},${b[2]},${b[1]}&bounded=1` : "";
     const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&addressdetails=1&limit=6&accept-language=en${vb}`);
     const data = await res.json();
     if (!data.length) {
-      box.innerHTML = `<div class="loc-msg mono">No match in ${esc(S.city?.name || "this city")}. Drop the pin on the map instead.</div>`;
+      box.innerHTML = `<div class="loc-msg mono">No match in ${esc(here()?.name || "this city")}. Drop the pin on the map instead.</div>`;
       return;
     }
     box.innerHTML = data
@@ -503,14 +504,12 @@ function preview() {
     void el.offsetWidth;
     el.classList.add("bump");
   }
-  const labels = { base: "Report", photo: "Photos", notes: "Notes", cat: "Kind", sev: "Severity", type: "Site", pin: "Exact pin", urgent: "Urgent", pioneer: "First here" };
-  $("#pv-parts").innerHTML = sc.parts.map(([k, v]) => `<span><b>+${v}</b> ${labels[k] || k}</span>`).join("");
   const me = d.reporter ? S.people.get(normName(d.reporter)) : null;
   const before = me?.pts || 0;
   const L0 = levelFor(before), L1 = levelFor(before + sc.total);
   $("#pv-lvl").innerHTML = d.reporter
     ? `<div class="lvlbar"><i style="width:${L0.prog * 100}%"></i><b style="width:${(L1.i > L0.i ? 1 : L1.prog) * 100}%"></b></div>
-       <p class="t-small">${L1.i > L0.i ? `${esc(d.reporter)} levels up to <b class="leaf">${L1.name}</b>` : `${esc(d.reporter)} · ${L1.name}${L1.next ? `, ${L1.next.at - before - sc.total} points to ${L1.next.name}` : ""}`}</p>`
+       <p class="t-small">${L1.i > L0.i ? `@${esc(toHandle(d.reporter))} levels up to <b class="leaf">${L1.name}</b>` : `@${esc(toHandle(d.reporter))} · ${L1.name}${L1.next ? `, ${L1.next.at - before - sc.total} points to ${L1.next.name}` : ""}`}</p>`
     : "";
   $$(".rf-dot").forEach((dot, j) => j !== cur && dot.classList.toggle("done", STEPS[j].ok() && (j < 2 || j === 4 ? true : j < cur)));
   remountLive();
@@ -628,7 +627,7 @@ function celebrate(id, name, beforeBadges) {
   const el = $("#rp-done");
   el.classList.add("on");
   el.innerHTML = `
-    <div class="done-stamp stamp-press">${stamp({ line: `RECORDED · ${(S.city?.name || "DUMPSPOT").toUpperCase()} · TREE NO. ${pad(t?.n || 0)} · ${new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase()} ·` })}</div>
+    <div class="done-stamp stamp-press">${stamp({ line: `RECORDED · ${(here()?.name || "DUMPSPOT").toUpperCase()} · TREE NO. ${pad(t?.n || 0)} · ${new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }).toUpperCase()} ·` })}</div>
     <p class="label">Pinned · ${esc(id)}${S.sample ? " · sample mode, not saved" : ""}</p>
     <h1 class="page-h">Report sent.</h1>
     <p class="lede">It's on the map now. That's tree no. ${pad(t?.n || 0)} to plant. Planting starts soon.</p>
@@ -637,13 +636,12 @@ function celebrate(id, name, beforeBadges) {
       <div class="stat"><span class="stat-l">Your total</span><b class="stat-v">${me?.pts || 0}</b></div>
       <div class="stat"><span class="stat-l">Level</span><b class="stat-v stat-sm">${esc(me?.level.name || "")}</b></div>
     </div>
-    ${newBadges.length ? `<div class="done-badges"><p class="label">New badge${newBadges.length > 1 ? "s" : ""}</p>${newBadges.map((b) => `<span class="badge-pill">${esc(b.name)}</span>`).join("")}</div>` : ""}
+    ${newBadges.length ? `<div class="done-badges"><p class="label">New badge${newBadges.length > 1 ? "s" : ""}</p>${newBadges.map((b) => `<span class="done-badge">${badge(b.k)}<b>${esc(b.name)}</b></span>`).join("")}</div>` : ""}
     <div class="done-actions">
       <a class="sign" href="#/r/${encodeURIComponent(id)}">Open your report</a>
       <a class="plate-btn" href="#/garden">Visit the garden</a>
       <button class="plate-btn" id="again">Report another</button>
     </div>`;
-  sessionStorage.setItem("ds.focusTree", t?.n);
   $("#again").addEventListener("click", resetForm);
   window.scrollTo({ top: 0 });
 }
@@ -664,10 +662,10 @@ function resetForm() {
   $("#rp-done").classList.remove("on");
   go("report");
   step(0, true);
-  if (S.city) {
-    $("#rstate").value = S.city.state || "";
-    $("#rarea").value = S.city.name;
-    pinMap?.flyTo({ center: [S.city.lng, S.city.lat], zoom: 12 });
+  if (here()) {
+    $("#rstate").value = here().state || "";
+    $("#rarea").value = here().name;
+    pinMap?.flyTo({ center: [here().lng, here().lat], zoom: 12 });
   }
   preview();
 }

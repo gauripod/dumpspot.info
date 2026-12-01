@@ -30,8 +30,7 @@ export const CREDITS = [
   ]},
   { group: "Type & icons", items: [
     { name: "Gloock", what: "Headlines, titles and the wordmark", license: "SIL OFL 1.1", url: "https://github.com/duartp/gloock" },
-    { name: "Hanken Grotesk", what: "Reading text", license: "SIL OFL 1.1", url: "https://github.com/marcologous/hanken-grotesk" },
-    { name: "B612 Mono", what: "Labels, buttons and numbers", license: "SIL OFL 1.1", url: "https://github.com/polarsys/b612" },
+    { name: "Hanken Grotesk", what: "Everything else", license: "SIL OFL 1.1", url: "https://github.com/marcologous/hanken-grotesk" },
     { name: "Phosphor Icons", what: "Every pictogram", license: "MIT", url: "https://phosphoricons.com" },
     { name: "OpenMoji", what: "Spot, the dog in the logo, stamp and empty states (recoloured)", license: "CC BY-SA 4.0", url: "https://openmoji.org" },
     { name: "p5.js", what: "Specimens: each report drawn as a pressed plant from its own data", license: "LGPL-2.1", url: "https://p5js.org" },

@@ -1,25 +1,14 @@
 // City picker. Asked on first load; reopened any time from the top bar or with C.
 import { $, esc, debounce, fmtN } from "../lib/util.js";
 import { bboxAround } from "../lib/geo.js";
-import { S, setCity } from "../core/state.js";
-import { citiesFromData } from "../data/derive.js";
+import { S, setCity, EVERYWHERE } from "../core/state.js";
+import { citiesFromData, CITIES } from "../data/derive.js";
 import { createGlobe } from "./globe.js";
 
 let globe = null, results = [], active = -1, open = false;
 
 // Always something to click, even before (or without) report data.
-const MAJOR = [
-  ["New Delhi", "Delhi", 28.6139, 77.209],
-  ["Mumbai", "Maharashtra", 19.076, 72.8777],
-  ["Bengaluru", "Karnataka", 12.9716, 77.5946],
-  ["Pune", "Maharashtra", 18.5204, 73.8567],
-  ["Hyderabad", "Telangana", 17.385, 78.4867],
-  ["Chennai", "Tamil Nadu", 13.0827, 80.2707],
-  ["Kolkata", "West Bengal", 22.5726, 88.3639],
-  ["Ahmedabad", "Gujarat", 23.0225, 72.5714],
-  ["Jaipur", "Rajasthan", 26.9124, 75.7873],
-  ["Lucknow", "Uttar Pradesh", 26.8467, 80.9462],
-].map(([name, state, lat, lng]) => ({ name, state, country: "India", lat, lng, bbox: bboxAround(lat, lng, 18), radiusKm: 18, count: 0, source: "major" }));
+const MAJOR = CITIES.map(([name, state, lat, lng]) => ({ name, state, country: "India", lat, lng, bbox: bboxAround(lat, lng, 18), radiusKm: 18, count: 0, source: "major" }));
 
 function cityList() {
   const fromData = citiesFromData(S.all);
@@ -42,25 +31,27 @@ export function initCity() {
     else if (e.key === "Enter") {
       const r = results[active] || results[0];
       if (r) pick(r);
-    } else if (e.key === "Escape" && S.city) closeCity();
+    } else if (e.key === "Escape") closeCity();
   });
   $("#city-close").addEventListener("click", closeCity);
   $("#city-btn").addEventListener("click", openCity);
   document.addEventListener("keydown", (e) => {
-    if (open && e.key === "Escape" && S.city && document.activeElement !== q) closeCity();
+    if (open && e.key === "Escape" && document.activeElement !== q) closeCity();
   });
   $("#city-locate").addEventListener("click", locate);
   // Skip the city: see every report, everywhere.
   $("#city-all").addEventListener("click", () => {
+    setCity(EVERYWHERE);
     closeCity();
-    location.hash = "/reports";
   });
+  // Back, or any link, leaves the picker behind instead of under it.
+  window.addEventListener("hashchange", () => open && !/^#\/map/.test(location.hash) && closeCity());
   refreshCityData();
 }
 
 export function refreshCityData() {
   const tot = $("#city-total"), tr = $("#city-trees"), alln = $("#city-all-n");
-  if (alln) alln.textContent = S.all.length ? `${fmtN(S.all.length)} ${S.all.length === 1 ? "report" : "reports"}, every city` : "Every report, everywhere";
+  if (alln) alln.textContent = S.all.length ? `All ${fmtN(S.all.length)} on one map` : "Every report on one map";
   if (tot) tot.textContent = fmtN(S.all.length);
   if (tr) tr.textContent = fmtN(S.trees.length);
   globe?.setReports(S.all);
@@ -178,14 +169,14 @@ function renderResults() {
   const box = $("#city-results");
   box.onclick = (e) => {
     if (!e.target.closest(".city-res-all")) return;
+    setCity(EVERYWHERE);
     closeCity();
-    location.hash = "/reports";
   };
   if (!results.length) {
     box.innerHTML = `<div class="city-res-msg mono">No city found. Try the full name.</div>`;
     return;
   }
-  box.innerHTML = `<div class="city-res city-res-all" role="option"><span class="city-res-name">All reports</span><span class="city-res-sub mono">Every city</span><span class="city-res-n"></span></div>` + results
+  box.innerHTML = `<div class="city-res city-res-all" role="option"><span class="city-res-name">Everywhere</span><span class="city-res-sub mono">Every report</span><span class="city-res-n"></span></div>` + results
     .map(
       (c, i) => `<div class="city-res ${i === active ? "on" : ""}" role="option" data-i="${i}">
         <span class="city-res-name">${esc(c.name)}</span>

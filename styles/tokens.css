@@ -6,7 +6,7 @@
   --ink: #10231a;        /* text, the few structure lines */
   --paper: #f5f7f2;      /* quiet panels, the map's frame, hover rows */
   --sheet: #ffffff;      /* page ground, inputs */
-  --stone: #6b7a70;      /* secondary text */
+  --stone: #5c6865;      /* secondary text */
   --cyan: #2448d8;       /* BRAND, cyanotype blue: links, selection, focus, the brand mark, specimen prints */
   --cyan-dark: #1a35a8;
   --cyan-light: #e8edff;
@@ -51,7 +51,7 @@
   /* Type: three faces, one job each */
   --font-display: "Gloock", Georgia, serif;                       /* botanical-print serif: headlines, titles, wordmark */
   --font: "Hanken Grotesk", system-ui, sans-serif;                /* calm grotesk: everything you read */
-  --font-mono: "B612 Mono", ui-monospace, monospace;              /* field-instrument mono: labels, numbers */
+  --font-mono: var(--font);                                      /* one text face everywhere; kept for the rules that name it */
 
   /* Type: the five roles. size / line-height */
   --display: 52px;

@@ -15,7 +15,7 @@ export function toast(msg, kind = "info", ms) {
   }, ms || (kind === "err" ? 4600 : 3200));
 }
 
-// Routes: #/map  #/reports  #/garden  #/ranks  #/report  #/r/<id>
+// Routes: #/home  #/map  #/reports  #/garden  #/keepers  #/report  #/r/<id>
 const views = {};
 let current = null;
 export const registerView = (name, hooks) => (views[name] = hooks);
@@ -35,16 +35,19 @@ export function closeReport() {
 }
 
 export function route() {
-  const h = location.hash.replace(/^#\/?/, "") || "map";
+  const h = location.hash.replace(/^#\/?/, "") || "home";
   let [name, arg] = h.split("/");
-  if (name === "ledger") return go("reports"); // old links
+  if (name === "ledger") return location.replace("#/reports"); // old links
+  if (name === "about") return location.replace("#/home");
+  if (name === "study") return location.replace("#/research");
+  if (name === "ranks" || (name === "garden" && arg === "keepers")) return location.replace("#/keepers");
   if (name === "r" && arg) {
-    if (!current) show("map");
+    if (!current) show("reports");
     views.detail?.enter(decodeURIComponent(arg));
     return;
   }
   views.detail?.leave?.();
-  show(views[name] ? name : "map");
+  show(views[name] ? name : "home");
 }
 
 function show(name) {
@@ -52,12 +55,17 @@ function show(name) {
   const prev = current;
   current = name;
   const swap = () => {
+    if (current !== name) return; // another page was opened meanwhile
     $$(".view").forEach((v) => v.classList.toggle("on", v.dataset.view === name));
     $$(".tab").forEach((t) => t.classList.toggle("on", t.dataset.go === name || t.dataset.also === name));
     document.body.dataset.view = name;
     moveInk();
     window.__lenis ? window.__lenis.scrollTo(0, { immediate: true }) : window.scrollTo(0, 0);
+    // only now is the page on screen, so it can measure itself
+    views[name]?.enter?.();
+    reveal(document.querySelector(`.view[data-view="${name}"]`));
   };
+  if (prev) views[prev]?.leave?.();
   // Pages cross-fade with the browser's View Transitions where supported; elsewhere they just swap.
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (prev && document.startViewTransition && !reduced && !document.hidden) {
@@ -66,16 +74,13 @@ function show(name) {
     vt.finished.catch(() => {});
   }
   else swap();
-  if (prev) views[prev]?.leave?.();
-  views[name]?.enter?.();
-  reveal(document.querySelector(`.view[data-view="${name}"]`));
 }
 
 // Sections rise into place once, as they scroll into view. Skipped on the full-bleed map and garden
 // (they have their own choreography) and when motion is reduced.
 let revealIO = null;
 export function reveal(root) {
-  if (!root || ["map", "garden"].includes(root.dataset.view) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!root || ["map", "garden", "keepers", "reports", "research"].includes(root.dataset.view) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   revealIO?.disconnect();
   revealIO = new IntersectionObserver(
     (es) =>
@@ -134,7 +139,7 @@ export function initShell({ onCity }) {
       return;
     }
     const k = e.key.toLowerCase();
-    const map = { e: "map", m: "map", g: "garden", r: "report" };
+    const map = { h: "home", e: "map", m: "map", g: "garden", k: "keepers", r: "report" };
     if (map[k]) go(map[k]);
     else if (k === "l") go("reports");
     else if (k === "c") onCity();

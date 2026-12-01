@@ -27,10 +27,10 @@ const COLOURS = [
 const TYPE = [
   ["Display", "t-display", "Gloock · 52 / 56 · one per page", "84 spots reported in Bengaluru."],
   ["Title", "t-title", "Gloock · 28 / 34 · sections", "Where it keeps happening"],
-  ["Figure", "t-figure", "B612 Mono · 28 / 34 · counts", "1,284"],
+  ["Figure", "t-figure", "Hanken Grotesk · 28 / 34 · counts", "1,284"],
   ["Body", "", "Hanken Grotesk 400 · 15 / 24 · reading", "It takes a minute: a photo, a pin and a username."],
   ["Small", "t-small", "Hanken Grotesk 400 · 13 / 20 · captions, notes", "Each circle groups reports within about half a kilometre."],
-  ["Label", "t-label", "B612 Mono 400 · 11 / 16 · uppercase", "Reports per day"],
+  ["Label", "t-label", "Hanken Grotesk · 11 / 16 · labels", "Reports per day"],
 ];
 const SPACE = [4, 8, 12, 16, 24, 32, 48, 64];
 
@@ -81,7 +81,7 @@ export function initSystem() {
 
         <section class="sys-sec"><span class="label">Rules</span>
           <div class="sys-row"><span class="label">Lines</span><p class="t-small">Every border is 1px line grey, never black. Controls have 6px corners. Menus, toasts and the drawer have 10px corners and one soft shadow. No gradients except the pink button.</p></div>
-          <div class="sys-row"><span class="label">Hierarchy</span><p class="t-small">One Display per page. Sections use Title. Nothing else is bigger than Body. Figures use Title size in mono.</p></div>
+          <div class="sys-row"><span class="label">Hierarchy</span><p class="t-small">One Display per page. Sections use Title. Nothing else is bigger than Body. Figures use Title size.</p></div>
           <div class="sys-row"><span class="label">Colour ratio</span><p class="t-small">About 85% white, 10% ink and moss, 5% colour. If a screen looks colourful, something is wrong.</p></div>
           <div class="sys-row"><span class="label">Writing</span><p class="t-small">Plain sentences, numbers first. No em dashes. 1 report = 1 tree. Trees go wherever there's space. Never say the tree is planted where you reported, and never name the species. Reporters are keepers, not gardeners.</p></div>
         </section>

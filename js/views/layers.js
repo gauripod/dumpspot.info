@@ -106,7 +106,7 @@ function note(k, html) {
 }
 
 async function fetchLayer(k) {
-  if (!S.city) return;
+  if (!S.city || S.city.all) return;
   if (L[k].data) return draw(), insight(k);
   note(k, `<span class="muted loading">${k === "bins" ? "Asking OpenStreetMap for every mapped bin in the city. This can take up to a minute." : "Loading…"}</span>`);
   try {

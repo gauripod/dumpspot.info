@@ -122,18 +122,18 @@ export function levelFor(pts) {
 }
 
 export const BADGES = [
-  { k: "first", name: "First Stake", desc: "File your first report" },
-  { k: "five", name: "Five Spots", desc: "File 5 reports" },
-  { k: "ten", name: "Survey Crew", desc: "File 10 reports" },
-  { k: "shutter", name: "Shutterbug", desc: "A report with 6 photos" },
-  { k: "pioneer", name: "Pioneer", desc: "First report in a new area" },
-  { k: "night", name: "Night Watch", desc: "Report between 10pm and 5am" },
-  { k: "dawn", name: "Dawn Patrol", desc: "Report between 5am and 7am" },
-  { k: "carto", name: "Cartographer", desc: "Report in 3 different areas" },
-  { k: "collector", name: "Taxonomist", desc: "Tag 5 different categories" },
-  { k: "streak", name: "Three-Day Streak", desc: "Report on 3 days in a row" },
-  { k: "urgent", name: "First Responder", desc: "Flag a road-blocking hazard" },
-  { k: "botanist", name: "Wide Eye", desc: "Report 3 different kinds of problem" },
+  { k: "first", name: "First Report", desc: "Send your first report" },
+  { k: "five", name: "Five Reports", desc: "Send 5 reports" },
+  { k: "ten", name: "Ten Reports", desc: "Send 10 reports" },
+  { k: "shutter", name: "Full Roll", desc: "Add 6 photos to one report" },
+  { k: "pioneer", name: "First Here", desc: "Be the first to report in an area" },
+  { k: "night", name: "Night Owl", desc: "Report between 10pm and 5am" },
+  { k: "dawn", name: "Early Bird", desc: "Report between 5am and 7am" },
+  { k: "carto", name: "Three Places", desc: "Report in 3 different areas" },
+  { k: "collector", name: "Five Kinds", desc: "Report 5 kinds of trash" },
+  { k: "streak", name: "Three in a Row", desc: "Report 3 days in a row" },
+  { k: "urgent", name: "Road Alert", desc: "Report trash blocking a road" },
+  { k: "botanist", name: "Sharp Eye", desc: "Report 3 different kinds of problem" },
 ];
 
 export const normName = (s) => (s || "").trim().toLowerCase().replace(/\s+/g, " ");
@@ -198,18 +198,38 @@ function badgesFor(p) {
 
 // ── Cities from data ───────────────────────────────────────────────────
 // Groups reports by their area (district/city) so the picker can suggest places with activity.
+// The big cities. A report within 35 km of one belongs to it, however its neighbourhood was typed
+// (Dwarka and Nirman Vihar are Delhi; "Blr" is Bengaluru).
+export const CITIES = [
+  ["New Delhi", "Delhi", 28.6139, 77.209],
+  ["Mumbai", "Maharashtra", 19.076, 72.8777],
+  ["Bengaluru", "Karnataka", 12.9716, 77.5946],
+  ["Pune", "Maharashtra", 18.5204, 73.8567],
+  ["Hyderabad", "Telangana", 17.385, 78.4867],
+  ["Chennai", "Tamil Nadu", 13.0827, 80.2707],
+  ["Kolkata", "West Bengal", 22.5726, 88.3639],
+  ["Ahmedabad", "Gujarat", 23.0225, 72.5714],
+  ["Jaipur", "Rajasthan", 26.9124, 75.7873],
+  ["Lucknow", "Uttar Pradesh", 26.8467, 80.9462],
+];
+export function placeOf(r) {
+  const near = CITIES.map(([name, state, lat, lng]) => [Math.hypot((r.lat - lat) * 110.5, (r.lng - lng) * 111.3 * Math.cos((lat * Math.PI) / 180)), name, state]).sort((a, b) => a[0] - b[0])[0];
+  return near[0] < 35 ? { name: near[1], state: near[2] } : { name: r.area, state: r.state };
+}
+
 export function citiesFromData(reports) {
   const g = new Map();
   for (const r of reports) {
     if (r.lat == null) continue;
-    const k = normName(r.area) + "|" + normName(r.state);
-    if (!g.has(k)) g.set(k, { name: r.area, state: r.state, pts: [] });
+    const at = placeOf(r), k = normName(at.name) + "|" + normName(at.state);
+    if (!g.has(k)) g.set(k, { ...at, pts: [] });
     g.get(k).pts.push(r);
   }
   return [...g.values()]
     .map((c) => {
-      const lat = median(c.pts.map((p) => p.lat));
-      const lng = median(c.pts.map((p) => p.lng));
+      // centre on the report closest to all the others, so one wrong pin can't drag the city away
+      const far = (p) => c.pts.reduce((n, q) => n + Math.min(2, Math.hypot(p.lat - q.lat, p.lng - q.lng)), 0);
+      const { lat, lng } = c.pts.reduce((a, b) => (far(b) < far(a) ? b : a));
       // drop far outliers before computing bounds
       const near = c.pts.filter((p) => Math.abs(p.lat - lat) < 0.6 && Math.abs(p.lng - lng) < 0.6);
       const lats = near.map((p) => p.lat), lngs = near.map((p) => p.lng);
@@ -217,9 +237,4 @@ export function citiesFromData(reports) {
       return { name: c.name, state: c.state, lat, lng, bbox, count: c.pts.length, radiusKm: 18, source: "data" };
     })
     .sort((a, b) => b.count - a.count);
-}
-
-function median(a) {
-  const s = [...a].sort((x, y) => x - y);
-  return s[Math.floor(s.length / 2)];
 }

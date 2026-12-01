@@ -37,7 +37,7 @@ DumpSpot's identity is three objects and one line. Each has a job; none is used 
 
 ### The stamp (primary identity)
 
-A circular herbarium seal: Spot inside a double ring, with *DUMPSPOT · SPOT FINDS THE SPOT · EVERY REPORT EARNS A TREE ·* set around it in B612 Mono. Botanists stamp every pressed specimen; architects stamp every drawing's title block. The stamp says *this has been recorded*, which is what DumpSpot does.
+A circular herbarium seal: Spot inside a double ring, with *DUMPSPOT · SPOT FINDS THE SPOT · EVERY REPORT EARNS A TREE ·* set around it in Hanken Grotesk. Botanists stamp every pressed specimen; architects stamp every drawing's title block. The stamp says *this has been recorded*, which is what DumpSpot does.
 
 - Used only for big moments: the landing page (turning slowly, one revolution a minute), How DumpSpot works, and the report confirmation.
 - **Stamping is the brand action.** When a report is filed, a stamp presses onto the confirmation with its own ring: *RECORDED · CITY · TREE NO. 0123 · DATE ·*. The ring text is the only part that ever changes.
@@ -107,7 +107,7 @@ The ground carries a faint fibre grain (SVG turbulence at 5% ink), so the site r
 | `--clay` | `#FF4A2E` | Problems. |
 | `--pink` | `#FF2E88` | Report a spot, nothing else. |
 
-**Less textbook.** Labels and buttons are sentence case in Hanken Grotesk (500), not uppercase typewriter. Mono stays for numbers and coordinates only. Controls are pill-shaped. Icons are Phosphor duotone, with the fill layer in brand blue.
+**Less textbook.** Labels and buttons are sentence case in Hanken Grotesk (500), not uppercase typewriter. Numbers use it too. Controls are pill-shaped. Icons are Phosphor duotone, with the fill layer in brand blue.
 
 **Specimens are cyanotypes.** White plant on blue, pollen seed heads, red-orange stains.
 
@@ -129,7 +129,7 @@ Clean white ground, clear living colour. v5's muted paper and clay read as dull,
 | `--sheet` | `#FFFFFF` | Page ground, panels, inputs, the drawer | |
 | `--paper` | `#F5F7F2` | Quiet panels, hover rows | Text |
 | `--line` | `#E6E9E2` | Every border and divider | |
-| `--stone` | `#6B7A70` | Secondary text, labels | Body text |
+| `--stone` | `#5C6865` | Secondary text, labels | Body text |
 | `--moss` | `#1FA34A` | **Brand.** Links, selection, primary controls, trees, points. Tint `--moss-light` `#E3F5E6` for selected states | Complaints |
 | `--clay` | `#FF4A2E` | The problem: complaints, hazards, the kicker | Buttons |
 | `--sky` | `#3FA9F5` | Water, rain, air | Text |
@@ -148,7 +148,7 @@ Three faces, one job each. All free (SIL OFL).
 
 - **Gloock** (headlines, titles, wordmark). A high-contrast serif with the sharpness of a botanical engraving. Sentence case, one weight.
 - **Hanken Grotesk** (everything you read). A calm, open grotesk that stays out of the way.
-- **B612 Mono** (labels, numbers, coordinates). Drawn by Airbus for cockpit instruments: the field-instrument voice.
+- There is no third face. Labels, numbers and coordinates use Hanken Grotesk with even-width figures.
 
 **There are exactly five sizes.** Every piece of text on the site is one of these roles.
 
@@ -158,12 +158,12 @@ Three faces, one job each. All free (SIL OFL).
 | Title | Gloock 400 | 28 / 34 (mobile 24 / 30) | Section headings, drawer title |
 | Body | Hanken Grotesk 400 | 15 / 24 | Reading text, list items, inputs |
 | Small | Hanken Grotesk 400 | 13 / 20 | Captions, notes, secondary lines |
-| Label | B612 Mono 400, uppercase, +0.06em | 11 / 16 | Labels, tabs, buttons, tags, legends, units |
+| Label | Hanken Grotesk | 11 / 16 | Labels, tabs, buttons, tags, legends, units |
 
 Rules:
 
 - **One Display per page.** Sections get Title. Nothing else is bigger than Body.
-- Figures (counts, points) use B612 Mono at Title size.
+- Figures (counts, points) use Hanken Grotesk at Title size.
 - Gloock never sets anything smaller than Title; Hanken never sets a headline.
 - Text width: 680px (`--measure`) for anything longer than one line.
 
@@ -205,7 +205,7 @@ Grid: content max width 1200px (`--page`), reading column 680px (`--measure`), g
 | **Annotation** (`img2`, `img5`) | 1px ink hairline up from the point, a tag at its end with Small type and a Title-weight place name. |
 | **Legend** (`img4`) | Label heading, square 10px swatches, Small type entries. |
 | **List row** | Body title, Small meta below, 12px vertical padding, hairline between rows. No coloured bars, no icons. |
-| **Stat** | Label above, Title-size mono figure below. |
+| **Stat** | Label above, Title-size figure below. |
 | **Field** | Sheet fill, 1px graphite border, 40px tall, Body type. Focus: ink border. |
 | **Note** | Slab panel with a 10px rust square before the text. |
 
@@ -255,4 +255,4 @@ Motion only explains a change, and it has three speeds: 140ms for hover feedback
 | **All reports** | Display count, search, rows grouped by day. |
 | **Garden** | The trees fill the screen. One Body line underneath. The register and Gardeners open on request. |
 | **Report a spot** | Four numbered steps in the reading column. A small panel shows what the report adds. |
-| **Research study** | Its own demo data, clearly labelled. |
+| **Research study** | A fixed set of real reports. Results show real answers only, never sample data. |

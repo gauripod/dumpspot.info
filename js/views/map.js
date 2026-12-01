@@ -1,10 +1,9 @@
-// Explore, told as a scrolling data story. The map stays pinned while you read; each
-// section is a step that tells the map what to show. Hovering a chart previews it on the
-// map, clicking commits it as a filter. See DESIGN.md §9 (Interaction).
-import { $, $$, esc, ago, fmtN, clamp } from "../lib/util.js";
-import { hexBin, padBBox, encodeDigipin, formatDigipin } from "../lib/geo.js";
-import { S, on, toggleCat, applyFilters } from "../core/state.js";
-import { CATS, catMeta, sevRank, sevLabel, SEV_COLORS, normName } from "../data/derive.js";
+// Explore: the city's map fills the screen. One panel floats over it with the spots, the kinds,
+// the dates and open-data layers. Hovering a row previews it on the map, clicking commits it.
+import { $, $$, esc, ago, fmtN, clamp, debounce } from "../lib/util.js";
+import { hexBin, padBBox, inCity, encodeDigipin, formatDigipin } from "../lib/geo.js";
+import { S, on, setCity, toggleCat, applyFilters, EVERYWHERE } from "../core/state.js";
+import { CATS, catMeta, sevRank, sevLabel, SEV_COLORS, normName, citiesFromData } from "../data/derive.js";
 import { ICONS, catIcon } from "../ui/icons.js";
 import { go, registerView , currentView } from "../ui/shell.js";
 import { mountTimeline } from "./timeline.js";
@@ -13,24 +12,14 @@ import { mountLayers, attachLayers, nearestBins } from "./layers.js";
 import { thumbs } from "../ui/seg.js";
 
 let map = null, ready = false, is3d = false;
-let clusters = [], annos = [], step = "", focus = null, story = {};
+let clusters = [], annos = [], step = "", focus = null;
+const CHEV = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const EMPTY = { type: "FeatureCollection", features: [] };
 const DIM = "#C9D2DE", HOT = "#2448D8", INK = "#10231A";
 
 export function initMap() {
   $("#v-map").innerHTML = `
-  <article class="story">
-    <header class="story-head">
-      <div class="story-top">
-        <p class="kicker" id="s-kicker"></p>
-      </div>
-      <h1 class="story-h" id="s-h"></h1>
-      <p class="story-dek" id="s-dek"></p>
-      <p class="story-meta" id="s-meta"></p>
-    </header>
-
-    <div class="scrolly">
-      <div class="scrolly-map">
+  <div class="ex">
         <div class="fig-map">
           <div id="map" class="map"></div>
           <div class="fig-tools">
@@ -42,47 +31,24 @@ export function initMap() {
           <div class="fig-legend" id="fig-legend"></div>
           <div class="map-tip plate" id="map-tip"></div>
         </div>
+    <aside class="ex-panel" id="ex-panel" aria-label="About this city">
+      <button class="ex-grab" id="ex-grab" type="button" aria-label="Show or hide details" aria-expanded="true"><i></i></button>
+      <header><div class="ex-scope" id="ex-scope" role="group" aria-label="Show"><button type="button" data-all="1">Everywhere</button><button type="button" id="ex-city"></button></div><h1 id="s-h"></h1><p id="s-dek"></p></header>
+      <div class="ex-tabs" id="ex-tabs" role="tablist" aria-label="Details">
+        ${[["spots", "Spots"], ["kinds", "Kinds"], ["dates", "Dates"], ["layers", "Layers"]].map(([k, t]) => `<button type="button" role="tab" data-step="${k}" aria-controls="ex-body">${t}</button>`).join("")}
       </div>
-
-      <div class="scrolly-steps" id="steps">
-        <section class="step-card" data-step="overview">
-          <p class="label">The city</p>
-          <h2>Hotspots</h2>
-          <p id="st-overview"></p>
-        </section>
-        <section class="step-card" data-step="what">
-          <p class="label">What</p>
-          <h2>What gets reported</h2>
-          <p class="sec-dek">Hover to see it on the map.</p>
-          <div class="bars" id="d-cats"></div>
-        </section>
-        <section class="step-card" data-step="when">
-          <p class="label">When</p>
-          <h2>When it happens</h2>
-          <p class="sec-dek" id="st-when"></p>
-          <div class="tl-wrap" id="timeline"></div>
-        </section>
-        <section class="step-card" data-step="where">
-          <p class="label">Where</p>
-          <h2>Repeat spots</h2>
-          <ol class="worst" id="worst"></ol>
-        </section>
-        <section class="step-card" data-step="compare">
-          <p class="label">Context</p>
-          <h2>Compare with open data</h2>
-          <p class="sec-dek">Add bins, air quality, rain or your own file on top.</p>
-          <div class="plate" id="layers"></div>
-        </section>
+      <div class="ex-body" id="ex-body" role="tabpanel">
+        <section data-step="spots"><ol class="ex-spots" id="ex-spots"></ol><div class="kp-pager" id="ex-pager"></div></section>
+        <section data-step="kinds"><div class="bars" id="d-cats"></div></section>
+        <section data-step="dates"><div class="tl-wrap" id="timeline"></div></section>
+        <section data-step="layers"><div id="layers"></div></section>
       </div>
-    </div>
-
-    <section class="story-cta" id="cta"></section>
-    <p class="story-src">Reports come from residents using DumpSpot. Map data © OpenStreetMap contributors, tiles by OpenFreeMap. Air and rain from Open-Meteo.</p>
-  </article>`;
+    </aside>
+    <p class="ex-src"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · OpenFreeMap</p>
+  </div>`;
 
   mountTimeline($("#timeline"));
   mountLayers($("#layers"));
-  $$("#v-map [data-goto]").forEach((b) => b.addEventListener("click", () => go(b.dataset.goto)));
   $("#t-3d").addEventListener("click", toggle3d);
   $("#t-fit").addEventListener("click", () => fitCity(true));
   $("#t-full").addEventListener("click", () => setFull(!full));
@@ -98,12 +64,22 @@ export function initMap() {
     else if (inFS) (inFS = false), full && setFull(false, true);
   });
 
-  // Steps: whichever card crosses the middle of the screen drives the map.
-  const io = new IntersectionObserver(
-    (entries) => entries.forEach((e) => e.isIntersecting && setStep(e.target.dataset.step)),
-    { rootMargin: "-45% 0px -45% 0px" },
-  );
-  $$(".step-card").forEach((s) => io.observe(s));
+  const tabs = $$("#ex-tabs button");
+  tabs.forEach((b, i) => {
+    b.addEventListener("click", () => (setStep(b.dataset.step), setSheet(true)));
+    b.addEventListener("keydown", (e) => {
+      const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], open = tabs.filter((t) => !t.hidden);
+      if (!d) return;
+      const t = open[(open.indexOf(b) + d + open.length) % open.length];
+      t.click();
+      t.focus();
+    });
+  });
+  $('#ex-scope [data-all]').addEventListener("click", () => S.city.all || setCity(EVERYWHERE));
+  $("#ex-city").addEventListener("click", () => import("./city.js").then((m) => m.openCity()));
+  // phones: the panel is a sheet that can be put away
+  $("#ex-grab").addEventListener("click", () => setSheet(!sheet));
+  addEventListener("resize", debounce(() => currentView() === "map" && (pad(), renderSpots(), refit()), 150));
 
   const refresh = () => {
     pushData();
@@ -112,6 +88,8 @@ export function initMap() {
   on("data", refresh);
   on("filter", refresh);
   on("city", () => {
+    spotPage = 0;
+    picked = null;
     if (!map) return;
     applyCityFrame();
     // Arriving from the globe: pick up where the globe dive ended (wide, centred on the city) and keep flying in.
@@ -119,13 +97,18 @@ export function initMap() {
     fitCity(true);
   });
 
+  // Explore was opened before a city was picked: start the map once there is one.
+  on("city", () => !map && currentView() === "map" && boot());
+
   registerView("map", {
     enter() {
-      if (!S.city) return void import("./city.js").then((m) => m.openCity());
       if (!map) boot();
       else if (map) setTimeout(() => map.resize(), 30);
       setTimeout(thumbs, 30);
       renderStory();
+      if (!step) setStep("spots");
+      pad();
+      requestAnimationFrame(refit); // the window may have changed shape while on another page
     },
   });
 }
@@ -144,48 +127,66 @@ function topPlaces(rows) {
 function renderStory() {
   const c = S.city;
   if (!c) return;
-  const all = S.inCity, rows = S.filtered;
-  const n = all.length;
-  const week = all.filter((r) => Date.now() - new Date(r.ts) < 7 * 864e5).length;
-  const people = new Set(all.map((r) => normName(r.reporter))).size;
-  const last = all[0]?.ts;
-  const catCounts = CATS.map((k) => [k, all.filter((r) => r.cats.includes(k.key)).length]).sort((a, b) => b[1] - a[1]);
-  const places = topPlaces(all);
-  const repeat = places.filter((p) => p.items.length > 1);
-  story = { top: catCounts[0]?.[1] ? catCounts[0][0] : null, place: repeat[0] || null, week };
-  $("#s-kicker").textContent = `${c.name}${c.state ? ", " + c.state : ""}`;
-
-  let h, dek;
+  const all = S.inCity, n = all.length;
   if (S.offline) {
-    h = `${esc(c.name)}: reports are <b class="off-word">offline</b>.`;
-    dek = "Bins, air and rain still work. Scroll down.";
+    $("#s-h").innerHTML = `Reports are <b class="off-word">offline</b>`;
+    $("#s-dek").textContent = "Bins, air and rain still work.";
   } else if (!n) {
-    h = `Nothing reported in ${c.name} yet.`;
-    dek = "Be the first. It takes a minute.";
+    $("#s-h").textContent = "No reports yet";
+    $("#s-dek").innerHTML = `Be the first around ${esc(c.name)}. <a href="#/report">Report a spot</a>`;
   } else {
-    h = `${fmtN(n)} spots reported in ${c.name}. ${repeat.length ? `${repeat.length} ${repeat.length === 1 ? "place keeps" : "places keep"} coming back.` : ""}`.trim();
-    dek = `${story.top ? `Most common: ${story.top.label.toLowerCase()} (${Math.round((catCounts[0][1] / n) * 100)}%). ` : ""}${story.place ? `${story.place.name} alone has ${story.place.items.length} reports. ` : ""}${week ? `${week} new this week.` : "Nothing new this week."}`;
+    const top = CATS.map((k) => [k.label, all.filter((r) => r.cats.includes(k.key)).length]).sort((a, b) => b[1] - a[1])[0];
+    $("#s-h").textContent = `${fmtN(n)} ${n === 1 ? "report" : "reports"}`;
+    $("#s-dek").textContent = `${c.all ? "" : `Around ${c.name}. `}${top[1] ? `Mostly ${top[0].toLowerCase()}. ` : ""}Last one ${ago(all[0].ts)}.`;
   }
-  $("#s-h").innerHTML = S.offline ? h : esc(h);
-  $("#s-dek").textContent = dek;
-  $("#s-meta").textContent = n ? `Updated ${ago(last)}. ${people} ${people === 1 ? "person" : "people"} reporting. ` : "";
-
-  const hasData = n > 0;
-  $$('.step-card:not([data-step="compare"])').forEach((s) => (s.hidden = !hasData));
-  $("#st-overview").textContent = hasData
-    ? `Each circle is the reports within 500 m. Bigger means more, darker means worse.`
-    : "";
-  $("#st-when").textContent = hasData
-    ? "Drag across the chart to zoom into a date range."
-    : "";
-  $("#fig-legend").hidden = !hasData;
+  $('#ex-scope [data-all]').setAttribute("aria-pressed", !!c.all);
+  $("#ex-city").setAttribute("aria-pressed", !c.all);
+  $("#ex-city").textContent = c.all ? "Pick a city" : c.name;
+  // layers only make sense up close
+  $$("#ex-tabs button").forEach((b) => (b.hidden = b.dataset.step === "layers" ? !!c.all : !n));
+  if (c.all && step === "layers") setStep("spots");
+  // an empty city only has layers to show; go back to the spots when there are some
+  if (!n && !c.all) (forced ||= step !== "layers"), setStep("layers");
+  else if (forced) (forced = false), setStep("spots");
+  $("#fig-legend").hidden = !n;
   legendFor(focus);
+  if (n) renderBars(), renderSpots();
+}
 
-  if (hasData) {
-    renderBars();
-    renderWorst(rows);
-  }
-  renderCta(n, week, last);
+// Spots: every place with a report, most reported first. As many as fit, then pages.
+let spotPage = 0, picked = null;
+function renderSpots() {
+  const host = $("#ex-spots"), sec = host.parentElement;
+  if (step !== "spots" || !sec.clientHeight) return;
+  const places = topPlaces(S.filtered);
+  $("#ex-panel").style.setProperty("--rows", Math.min(7, places.length)); // sets the panel height, so before measuring
+  const per = Math.max(2, Math.floor((sec.clientHeight - 42) / 66));
+  const pages = Math.max(1, Math.ceil(places.length / per));
+  spotPage = Math.min(spotPage, pages - 1);
+  const from = spotPage * per;
+  host.innerHTML = places.length
+    ? places.slice(from, from + per).map((p, i) => {
+        const r = p.items[0], sv = Math.max(...p.items.map((x) => sevRank(x.sev)));
+        return `<li class="${picked === r.id ? "on" : ""}"><button type="button" data-i="${from + i}">
+          <span class="ex-ph">${catIcon(r.cats[0] || "Mixed / general")}${r.photos[0] ? `<img src="${esc(r.photos[0])}" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>
+          <span class="ex-t"><b>${esc(p.name)}</b><small><i style="background:${SEV_COLORS[sv]}"></i>${p.items.length > 1 ? `${p.items.length} reports · ` : ""}${ago(r.ts)}</small></span></button>
+          <a href="#/r/${encodeURIComponent(r.id)}" aria-label="Open ${esc(p.name)}">${ICONS.arrow}</a></li>`;
+      }).join("")
+    : `<li class="muted">Nothing matches this filter.</li>`;
+  $("#ex-pager").innerHTML = pages > 1
+    ? `<button type="button" data-d="-1" aria-label="Previous" ${spotPage ? "" : "disabled"}>${CHEV}</button><span>${from + 1} to ${Math.min(places.length, from + per)} of ${places.length}</span><button type="button" data-d="1" aria-label="Next" ${spotPage < pages - 1 ? "" : "disabled"}>${CHEV}</button>`
+    : "";
+  $$("#ex-pager button").forEach((b) => b.addEventListener("click", () => ((spotPage += +b.dataset.d), renderSpots())));
+  $$("button", host).forEach((b) => {
+    const r = places[+b.dataset.i].items[0];
+    b.addEventListener("mouseenter", () => highlight(r.id));
+    b.addEventListener("mouseleave", () => highlight(picked));
+    b.addEventListener("click", () => {
+      picked = r.id;
+      $$("li", host).forEach((li) => li.classList.toggle("on", li.contains(b)));
+      flyToReport(r);
+    });
+  });
 }
 
 function renderBars() {
@@ -216,57 +217,42 @@ function renderBars() {
   });
 }
 
-function renderWorst(rows) {
-  const places = topPlaces(rows).filter((p) => p.items.length > 1).slice(0, 6);
-  const max = Math.max(1, ...places.map((p) => p.items.length));
-  $("#worst").innerHTML = places.length
-    ? places
-        .map(
-          (p, i) => `<li><button data-i="${i}">
-          <span class="w-name">${esc(p.name)}</span>
-          <span class="w-bar"><b style="width:${(p.items.length / max) * 100}%;background:${SEV_COLORS[Math.max(...p.items.map((r) => sevRank(r.sev)))]}"></b></span>
-          <span class="w-n">${p.items.length}</span>
-          <span class="w-last">last ${ago(p.items[0].ts)}</span></button></li>`,
-        )
-        .join("")
-    : `<li class="muted t-small">No repeat spots yet.</li>`;
-  $$("#worst button").forEach((b) => {
-    const p = places[+b.dataset.i];
-    b.addEventListener("mouseenter", () => highlight(p.items[0].id));
-    b.addEventListener("focus", () => highlight(p.items[0].id));
-    b.addEventListener("mouseleave", () => step === "where" ? showWhere() : highlight(null));
-    b.addEventListener("click", () => flyToReport(p.items[0]));
-  });
-}
-
-function renderCta(n, week, last) {
-  const c = S.city;
-  $("#cta").innerHTML = S.offline
-    ? ""
-    : `<h2>${n ? "Seen a spot that isn't here?" : `Be the first in ${esc(c.name)}.`}</h2>
-       <p>${n ? `Last report ${ago(last)}. ` : ""}It takes a minute: a photo, a pin and a username. 1 report = 1 tree.</p>
-       <a class="sign sign-report" href="#/report"><svg class="i-plus" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Report a spot</a>`;
-}
-
-// ── Steps: what each section asks the map to show ───────────────────
+// ── Panel ────────────────────────────────────────────────────────────
+let forced = false, sheet = true;
 function setStep(name) {
   if (step === name) return;
   step = name;
-  $$(".step-card").forEach((s) => s.classList.toggle("active", s.dataset.step === name));
-  // Decide the focus even before the map is ready, so it applies the moment it loads.
-  focus = name === "what" && story.top ? { kind: "cat", key: story.top.key } : name === "when" ? { kind: "recent" } : null;
+  $$("#ex-tabs button").forEach((b) => {
+    const on = b.dataset.step === name;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", on);
+    b.tabIndex = on ? 0 : -1;
+  });
+  $$("#ex-body > section").forEach((x) => x.classList.toggle("on", x.dataset.step === name));
+  focus = null;
+  picked = null;
+  if (name === "spots") renderSpots();
   if (!ready) return;
   highlight(null);
-  if (name === "where") showWhere();
-  else fitCity(true);
-  applyFocus(focus);
+  applyFocus(null);
 }
 
-function showWhere() {
-  const p = story.place;
-  if (!p || !ready) return;
-  highlight(p.items[0].id);
-  map.flyTo({ center: [p.items[0].lng, p.items[0].lat], zoom: 14.2, duration: 1400, essential: true });
+const phone = () => innerWidth <= 720;
+function setSheet(on) {
+  sheet = on;
+  $("#ex-panel").classList.toggle("down", !on);
+  $("#ex-grab").setAttribute("aria-expanded", on);
+  pad();
+}
+// The part of the map under the panel doesn't count: everything centres in what you can see.
+function pad(now) {
+  if (!map) return;
+  const p = $("#ex-panel").getBoundingClientRect(), m = $("#map").getBoundingClientRect();
+  const none = { left: 0, right: 0, top: 0, bottom: 0 };
+  const padding = full ? none : phone() ? { ...none, top: 64, bottom: sheet ? Math.round(m.bottom - p.top) : 120 } : { ...none, left: Math.round(p.right - m.left), top: 76 };
+  if (now) map.setPadding(padding);
+  else if (map.isMoving()) map.once("moveend", () => setTimeout(pad, 0)); // never cut a flight short
+  else map.easeTo({ padding, duration: 300 });
 }
 
 // A preview is temporary (hover); the step's own focus comes back on leave.
@@ -314,7 +300,7 @@ function boot() {
     pitch: 0,
     maxPitch: 70,
     attributionControl: false,
-    cooperativeGestures: true,
+    cooperativeGestures: false,
   });
   if (["localhost", "127.0.0.1"].includes(location.hostname)) window.__map = map;
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
@@ -326,12 +312,9 @@ function boot() {
     applyCityFrame();
     pushData();
     renderStory();
+    shape = innerWidth * 1e4 + innerHeight;
     fitCity(!!S.arriving);
-    // Plotter reveal: the frame, then the circles, ink in after the city is drawn.
-    requestAnimationFrame(() => {
-      applyFocus(focus);
-      if (step === "where") showWhere();
-    });
+    applyFocus(focus);
   });
   map.on("moveend", () => !focus && placeAnnotations());
   map.on("mousemove", (e) => {
@@ -343,7 +326,7 @@ function boot() {
 }
 
 function addLayers() {
-  ["mask", "frame", "clusters", "pts", "sel", "rings", "links", "prisms"].forEach((s) => map.addSource(s, { type: "geojson", data: EMPTY }));
+  ["mask", "frame", "clusters", "pts", "sel", "rings", "links", "prisms", "cnames"].forEach((s) => map.addSource(s, { type: "geojson", data: EMPTY }));
   map.addImage("asterisk", asterisk(), { sdf: true, pixelRatio: 2 });
   const sevColor = ["match", ["get", "sev"], 1, SEV_COLORS[1], 2, SEV_COLORS[2], 3, SEV_COLORS[3], 4, SEV_COLORS[4], SEV_COLORS[0]];
 
@@ -384,7 +367,7 @@ function addLayers() {
       "circle-color": sevColor,
       "circle-opacity": 0,
       "circle-opacity-transition": { duration: 600, delay: 300 },
-      "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, ["+", 2, ["*", 2.6, ["sqrt", ["get", "n"]]]], 13, ["+", 4, ["*", 5.2, ["sqrt", ["get", "n"]]]]],
+      "circle-radius": ["interpolate", ["linear"], ["zoom"], 4, ["+", 4, ["*", 2.4, ["sqrt", ["get", "n"]]]], 9, ["+", 2, ["*", 2.6, ["sqrt", ["get", "n"]]]], 13, ["+", 4, ["*", 5.2, ["sqrt", ["get", "n"]]]]],
       "circle-stroke-color": "#FFFFFF",
       "circle-stroke-width": 1,
     },
@@ -406,6 +389,17 @@ function addLayers() {
     layout: { "icon-image": "asterisk", "icon-anchor": "bottom", "icon-size": ["interpolate", ["linear"], ["zoom"], 9, 0.45, 13, 0.7, 17, 1], "icon-allow-overlap": true },
     paint: { "icon-color": INK, "icon-halo-color": "#FFFFFF", "icon-halo-width": 1.5, "icon-opacity": 0, "icon-opacity-transition": { duration: 300 }, "icon-color-transition": { duration: 300 } },
   });
+  // Everywhere: name each city, until you're close enough to read the map itself
+  map.addLayer({
+    id: "cnames",
+    type: "symbol",
+    source: "cnames",
+    maxzoom: 8.5,
+    layout: { "text-field": ["concat", ["get", "name"], "  ", ["to-string", ["get", "n"]]], "text-font": ["Noto Sans Bold"], "text-size": 13, "text-variable-anchor": ["left", "right", "top", "bottom"], "text-radial-offset": 0.8, "text-justify": "auto", "symbol-sort-key": ["-", 0, ["get", "n"]] },
+    paint: { "text-color": INK, "text-halo-color": "#FFFFFF", "text-halo-width": 1.8 },
+  });
+  // an invisible mark over every dot, so city names never sit on top of one
+  map.addLayer({ id: "keepclear", type: "symbol", source: "clusters", maxzoom: 8.5, layout: { "text-field": "O", "text-font": ["Noto Sans Bold"], "text-size": 12, "text-allow-overlap": true, "text-padding": 0 }, paint: { "text-opacity": 0 } });
   map.addLayer({ id: "sel", type: "circle", source: "sel", paint: { "circle-color": "rgba(0,0,0,0)", "circle-radius": 12, "circle-stroke-color": INK, "circle-stroke-width": 1.5 } });
 
   const tip = $("#map-tip");
@@ -426,7 +420,7 @@ function addLayers() {
     const sv = sevRank(r.sev);
     showTip(`${r.photos?.[0] ? `<img class="tip-img" src="${esc(r.photos[0])}" alt="">` : ""}
       <div class="tip-b">
-        <div class="tip-k">${catIcon(r.cats[0])}<span>${esc(catMeta(r.cats[0]).label)}</span><i class="tip-sev" style="--c:${SEV_COLORS[sv]}">${sevLabel(sv)}</i></div>
+        <div class="tip-k">${catIcon(r.cats[0])}<span>${esc(catMeta(r.cats[0]).label)}</span><i class="tip-sev" style="--c:${SEV_COLORS[sv]}"><b></b>${sevLabel(sv)}</i></div>
         <div class="tip-t">${esc(r.specific)}</div>
         <div class="tip-m">${esc(r.area)} · ${ago(r.ts)}</div>
       </div>`, e);
@@ -461,22 +455,25 @@ function addLayers() {
 
 function applyCityFrame() {
   if (!ready || !S.city) return;
+  if (S.city.all) return void (map.getSource("mask").setData(EMPTY), map.getSource("frame").setData(EMPTY));
   const b = padBBox(S.city.bbox, 0.12);
   const ring = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [b[0], b[1]]];
   map.getSource("mask").setData({ type: "Feature", geometry: { type: "Polygon", coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], ring.slice().reverse()] } });
   map.getSource("frame").setData({ type: "Feature", geometry: { type: "LineString", coordinates: ring } });
-  const out = padBBox(S.city.bbox, 1.4);
-  bounds = [[out[0], out[1]], [out[2], out[3]]];
-  map.setMaxBounds(null);
 }
 
-let bounds = null;
 function fitCity(animate) {
   if (!map || !S.city) return;
-  const b = S.city.bbox;
+  // frame what's been reported; the whole city when nothing has
+  let b = S.city.bbox;
+  if (S.inCity.length) {
+    const xs = S.inCity.map((r) => r.lng), ys = S.inCity.map((r) => r.lat);
+    b = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  }
   const arriving = !!S.arriving;
   S.arriving = false;
   map.stop();
+  pad(true);
   if (arriving && !is3d) {
     // Arriving from the globe lands in 3D: buildings up, camera tilted.
     is3d = true;
@@ -484,12 +481,19 @@ function fitCity(animate) {
     $("#t-3d")?.setAttribute("aria-pressed", true);
     map.setLayoutProperty("building", "visibility", "visible");
   }
-  const cam = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 32, maxZoom: 13 });
+  const cam = map.cameraForBounds([[b[0], b[1]], [b[2], b[3]]], { padding: phone() ? 30 : 90, maxZoom: 12.4 });
   const opts = { ...cam, zoom: arriving ? Math.min(13.2, cam.zoom + 0.6) : cam.zoom, pitch: is3d ? 52 : 0, bearing: is3d ? -18 : 0, essential: true };
   if (!animate) map.jumpTo(opts);
   // Straight in: no zoom-out arc, fast start, soft landing.
   else map.flyTo({ ...opts, duration: arriving ? 1500 : 1100, curve: 1, easing: (t) => 1 - Math.pow(1 - t, 4) });
-  map.once("moveend", () => bounds && map.setMaxBounds(bounds));
+}
+
+// A different window shape: frame it again, unless you've gone looking at something.
+let shape = 0;
+function refit() {
+  const now = innerWidth * 1e4 + innerHeight;
+  if (ready && !picked && shape && now !== shape) map.resize(), fitCity(false);
+  shape = now;
 }
 
 function pushData() {
@@ -504,6 +508,7 @@ function pushData() {
       properties: { id: r.id, sev: sevRank(r.sev), cats: (r.cats || []).join("|"), recent: now - new Date(r.ts) < 7 * 864e5 ? 1 : 0 },
     })),
   });
+  map.getSource("cnames").setData(S.city.all ? { type: "FeatureCollection", features: citiesFromData(rows.length ? rows : []).map((c) => ({ type: "Feature", geometry: { type: "Point", coordinates: [c.lng, c.lat] }, properties: { name: c.name, n: c.count } })) } : EMPTY);
   const span = (S.city.bbox[2] - S.city.bbox[0]) * 111 * Math.cos((S.city.lat * Math.PI) / 180);
   const size = clamp((span * 1000) / 36, 300, 900);
   clusters = hexBin(rows, S.city, size).map((h) => ({ ...h, name: topPlaces(h.items)[0].name, sev: Math.max(...h.items.map((r) => sevRank(r.sev))) }));
@@ -529,7 +534,7 @@ function hexagon([lng, lat], r, props) {
 function placeAnnotations() {
   annos.forEach((m) => m.remove());
   annos = [];
-  if (!ready || focus || map.getZoom() > 13.5) return;
+  if (!ready || focus || S.city.all || map.getZoom() > 13.5) return;
   const b = map.getBounds();
   const top = clusters.filter((h) => h.items.length > 1 && b.contains(h.center)).sort((a, b) => b.items.length - a.items.length).slice(0, 8);
   const placed = [];
@@ -572,14 +577,12 @@ function setFull(on, fromBrowser) {
   if (!map) return;
   if (on) {
     was3d = is3d;
-    map.cooperativeGestures?.disable?.();
     if (!is3d) toggle3d();
   } else {
-    map.cooperativeGestures?.enable?.();
     if (is3d && !was3d) toggle3d();
   }
   setTimeout(() => map.resize(), 60);
-  setTimeout(() => map.resize(), 400);
+  setTimeout(() => (map.resize(), pad(true)), 400);
 }
 
 function toggle3d() {

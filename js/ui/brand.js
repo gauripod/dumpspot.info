@@ -45,7 +45,7 @@ export function stamp({ line = "DUMPSPOT · SPOT FINDS THE SPOT · EVERY REPORT 
     <circle cx="100" cy="100" r="70" fill="none" stroke="${ink}" stroke-width="1"/>
     <circle cx="100" cy="100" r="66" fill="none" stroke="${ink}" stroke-width=".5" stroke-dasharray="1.5 3"/>
     <defs><path id="${id}" d="M100 100 m-82 0 a82 82 0 1 1 164 0 a82 82 0 1 1 -164 0"/></defs>
-    <g class="stamp-ring"><text font-family="B612 Mono, monospace" font-size="12.6" letter-spacing="2.2" fill="${ink}"><textPath href="#${id}" textLength="510">${line}</textPath></text></g>
+    <g class="stamp-ring"><text font-family="Hanken Grotesk, sans-serif" font-size="12.6" letter-spacing="2.2" fill="${ink}"><textPath href="#${id}" textLength="510">${line}</textPath></text></g>
     <g transform="translate(37 36) scale(1.75)">${dog()}</g>
   </svg>`;
 }

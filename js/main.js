@@ -4,18 +4,18 @@ import { S, on, setRows, myPerson } from "./core/state.js";
 import { fetchReports } from "./data/db.js";
 import { ICONS } from "./ui/icons.js";
 import { BRAND, stamp, watchCursor, spotWalk } from "./ui/brand.js";
-import { initShell, route, moveInk } from "./ui/shell.js";
+import { initShell, route, moveInk, go, currentView } from "./ui/shell.js";
 import { initCity, openCity, refreshCityData } from "./views/city.js";
 import { initMap } from "./views/map.js";
 import { initLedger } from "./views/ledger.js";
 import { initDetail } from "./views/detail.js";
 import { initReport } from "./views/report.js";
 import { initGarden } from "./views/garden.js";
-import { initRanks } from "./views/ranks.js";
-import { initStudy } from "./views/study.js";
+import { initKeepers } from "./views/keepers.js";
+import { initStudy } from "./views/research.js";
 import { initCredits } from "./views/credits.js";
 import { initSystem } from "./views/system.js";
-import { initAbout } from "./views/about.js";
+import { initHome } from "./views/home.js";
 
 // Same inspect lock as v1 (config.js is generated at build time).
 if (typeof LOCK_INSPECT_ENV !== "undefined" && LOCK_INSPECT_ENV) {
@@ -27,7 +27,7 @@ if (typeof LOCK_INSPECT_ENV !== "undefined" && LOCK_INSPECT_ENV) {
 }
 
 // Clean paths like /study map onto the hash router.
-const PATHS = ["map", "reports", "ledger", "garden", "ranks", "report", "study", "credits", "system", "about"];
+const PATHS = ["home", "map", "reports", "ledger", "garden", "keepers", "report", "research", "study", "credits", "system", "about"];
 const seg = location.pathname.replace(/^\/+|\/+$/g, "");
 if (PATHS.includes(seg)) history.replaceState(null, "", "/" + location.search + "#/" + seg);
 
@@ -44,6 +44,9 @@ if (window.Lenis && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
     prevent: (node) => !!node.closest?.(".drawer, .gd-table, .loc-results, .city-results, .city-chips, #city, .menu, .st-task, .dash, .map, .fig-map, #globe, #gd-gl"),
   });
   window.__lenis = lenis;
+  // Pages are filled in after load, and Lenis doesn't always notice they grew: then the wheel does nothing.
+  new ResizeObserver(() => lenis.resize()).observe(document.body);
+  addEventListener("wheel", () => lenis.limit <= 0 && lenis.resize(), { capture: true, passive: true });
   const raf = (t) => {
     lenis.raf(t);
     requestAnimationFrame(raf);
@@ -58,11 +61,11 @@ initLedger();
 initDetail();
 initReport();
 initGarden();
-initRanks();
+initKeepers();
 initStudy();
 initCredits();
 initSystem();
-initAbout();
+initHome();
 
 on("city", () => ($("#city-name").textContent = S.city?.name || "Choose city"));
 on("data", () => {
@@ -70,18 +73,21 @@ on("data", () => {
   paintTitleBlock();
 });
 
-// Footer: one quiet line that says only what the bar above doesn't: credits and licence.
+// Footer: the same on every page.
 function paintTitleBlock() {
-  $("#title-block").innerHTML = `<span class="ft-made">Made by <a href="https://github.com/gauripod" target="_blank" rel="noopener">Gauri</a>. Want to help? <a class="ft-contrib" href="https://github.com/gauripod/dumpspot.info/blob/main/CONTRIBUTION.md" target="_blank" rel="noopener">Contribute</a></span>
-    <span class="ft-links"><a href="https://github.com/gauripod/dumpspot.info" target="_blank" rel="noopener">GitHub</a><a href="/v1/">v1</a><a href="#/credits">Credits</a><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></span>`;
+  const gh = "https://github.com/gauripod/dumpspot.info";
+  const ext = 'target="_blank" rel="noopener"';
+  $("#title-block").innerHTML = `<div class="ft-id"><a class="brand" href="#/home"><span class="brand-mark">${BRAND}</span><span class="brand-word">DumpSpot</span></a>
+      <p>Made by <a href="https://github.com/gauripod" ${ext}>Gauri</a>. Want to help? <a class="ft-contrib" href="${gh}/blob/main/CONTRIBUTION.md" ${ext}>Contribute</a></p></div>
+    <nav class="ft-cols" aria-label="Footer">
+      <div><b>Research</b><a href="#/research">Take the study</a><a href="#/research/results">Results</a><a href="#/research/data">Data</a><a href="${gh}/blob/main/RESEARCH.md" ${ext}>Research record</a></div>
+      <div><b>Project</b><a href="#/system">Design system</a><a href="${gh}" ${ext}>GitHub</a><a href="/v1/">v1</a></div>
+      <div><b>Credits</b><a href="#/credits">Tools and data</a><a href="https://www.openstreetmap.org/copyright" ${ext}>© OpenStreetMap</a></div>
+    </nav>`;
 }
 
-const NEEDS_CITY = ["", "map"];
-if (S.city) {
-  $("#city-name").textContent = S.city.name;
-  route();
-} else if (NEEDS_CITY.includes(location.hash.replace(/^#\/?/, "").split("/")[0])) openCity();
-else route();
+if (S.city) $("#city-name").textContent = S.city.name;
+route(); // Explore asks for a city itself; nothing else needs one
 
 document.fonts?.ready.then(moveInk);
 
@@ -114,7 +120,5 @@ function status(html, kind) {
   if (!document.body.classList.contains("city-open")) route();
 })();
 
-on("city", () => {
-  if (!location.hash || location.hash === "#" || location.hash === "#/") location.hash = "/map";
-  route();
-});
+// Picking a city shows its map, unless you're in the middle of a report.
+on("city", () => (currentView() === "report" ? route() : go("map")));

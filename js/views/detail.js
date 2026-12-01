@@ -65,7 +65,7 @@ function open(id) {
 
         <dl class="dr-facts">
           <div><dt>Kind</dt><dd class="dr-kinds">${cats.map((c) => `<span>${catIcon(c)}${esc(catMeta(c).label)}</span>`).join("")}</dd></div>
-          <div><dt>Severity</dt><dd><span class="dr-sevpill" style="--c:${SEV_COLORS[s]}">${s ? sevLabel(s) : "Not rated"}</span>${r.sev.length > 1 ? `<small>${r.sev.map(esc).join(", ")}</small>` : ""}</dd></div>
+          <div><dt>Severity</dt><dd><span class="dr-sevpill" style="--c:${SEV_COLORS[s]}"><i></i>${s ? sevLabel(s) : "Not rated"}</span>${r.sev.length > 1 ? `<small>${r.sev.map(esc).join(", ")}</small>` : ""}</dd></div>
           <div><dt>Reported</dt><dd>${Date.now() - when < 7 * 864e5 ? `${esc(ago(r.ts))}<small>` : "<span>"}${when.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}, ${when.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}${Date.now() - when < 7 * 864e5 ? "</small>" : "</span>"}</dd></div>
           <div><dt>By</dt><dd>${esc(atName(r.reporter))}</dd></div>
           ${r.type.length ? `<div class="dr-wide"><dt>Site</dt><dd>${r.type.map(esc).join(", ")}</dd></div>` : ""}

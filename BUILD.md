@@ -41,7 +41,6 @@ This file thanks every one of them and says what each does here. The same list i
 | --- | --- | --- |
 | [Gloock](https://github.com/duartp/gloock) | Headlines, titles and the wordmark | SIL OFL 1.1 |
 | [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) | Reading text | SIL OFL 1.1 |
-| [B612 Mono](https://github.com/polarsys/b612) | Labels, buttons and numbers | SIL OFL 1.1 |
 | [Phosphor Icons](https://phosphoricons.com) | Every pictogram | MIT |
 | [OpenMoji](https://openmoji.org) | Spot, the dog: "dog face" in the logo, stamp and favicon, "dog" (standing) in loading and empty states, both recoloured | CC BY-SA 4.0 |
 | [p5.js](https://p5js.org) | Specimens: every report drawn as a pressed plant, generated from its own data | LGPL-2.1 |
@@ -59,6 +58,6 @@ This file thanks every one of them and says what each does here. The same list i
 
 There is no bundler. `index.html` loads ES modules from `js/` and the libraries above from CDNs at pinned versions.
 `node build.js` (run by Netlify) only checks env vars and writes `config.js` with the inspect lock.
-Local: `node scripts/dev.mjs` · backup: `node scripts/backup.mjs` · the research study uses its own generated demo dataset.
+Local: `node scripts/dev.mjs` · backup: `node scripts/backup.mjs` · the research study uses a fixed set of real reports (`js/data/studydata.js`) and saves answers to `study_answers` (`scripts/research.sql`).
 
 Map data © OpenStreetMap contributors. Thank you to every maintainer and mapper.

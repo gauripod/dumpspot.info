@@ -91,7 +91,7 @@ Two destinations, one action:
 | **Garden** | `#/garden`, `/garden` | One three.js tree per report + sortable table. Species from category, size from age, rings mark tree milestones |
 | **Report** | `#/report` | Four-step form with a live preview of the tree it plants and the points it earns |
 | You | `#/ranks` | Points, level, badges, leaderboard |
-| More → Research | `#/study`, `/study` | The same data as a 2D map, a dashboard and 3D, with timed tasks and exportable results |
+| Footer → Research | `#/research`, `/research` | The same data as a 2D map, a dashboard and 3D, with timed tasks and exportable results |
 | More → Credits | `#/credits` | Every library and dataset used, with licences (also in `BUILD.md`) |
 | Detail | `#/r/<id>` | Drawer with photos, codes, tree and points breakdown. Shareable link |
 
@@ -99,7 +99,7 @@ Two destinations, one action:
 
 Keyboard: `E` explore · `L` map/list · `G` garden · `Y` you · `R` report · `C` city · `/` search · `Esc` close.
 
-If the database is unreachable the app says so and shows no reports: it never invents data. Generated demo reports are used only inside the research study (`/study`), so every participant sees the same data.
+If the database is unreachable the app says so and shows no reports: it never invents data. The research study (`/research`, see [RESEARCH.md](RESEARCH.md)) uses real reports too, and saves people's answers with no name. Its table is created once with `scripts/research.sql`.
 
 **Every report plants a tree.** Trees, points, levels, badges and cities are all computed in the browser from the existing `reports` rows: there are no new tables and nothing to migrate.
 
@@ -115,7 +115,7 @@ No framework. No build step. ES modules loaded straight in the browser; MapLibre
 - `js/data/db.js`: the only database access (select + insert, same schema as v1)
 - `js/data/derive.js`: trees, points, levels, badges, cities
 - `js/lib/`: geo (DigiPin, Plus Code, hex bins), spam checks (unchanged from v1), utils
-- `js/views/`: city picker + globe, map, ledger, detail, report, garden, ranks, study
+- `js/views/`: home, city picker + globe, map, ledger, detail, report, garden, keepers, research and its study
 - `scripts/dev.mjs`: local server with the same `/sb` and `/tiles` proxy; `scripts/backup.mjs`: read-only snapshot of all rows
 - `config.js`: inspect lock only, gitignored, never pushed
 - `build.js`: checks the environment exists, then writes the lock flag

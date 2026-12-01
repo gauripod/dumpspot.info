@@ -9,9 +9,12 @@ const subs = {};
 export const on = (e, fn) => (subs[e] ||= []).push(fn);
 export const emit = (e, d) => (subs[e] || []).forEach((fn) => fn(d));
 
+// Not a city: the whole map, every report.
+export const EVERYWHERE = { all: true, name: "Everywhere", state: "", country: "", lat: 22.5, lng: 79, bbox: [68, 7, 97, 36] };
+
 export const S = {
   all: [],
-  city: store.get("ds.city"),
+  city: store.get("ds.city") || EVERYWHERE,
   inCity: [],
   filtered: [],
   cats: new Set(),
@@ -48,7 +51,7 @@ export function setCity(city) {
 }
 
 function scope() {
-  S.inCity = S.city ? S.all.filter((r) => inCity(S.city, r)) : [];
+  S.inCity = S.city.all ? S.all.filter((r) => r.lat != null && r.lng != null) : S.all.filter((r) => inCity(S.city, r));
   applyFilters(false);
 }
 

@@ -12,12 +12,52 @@
 
 # Clean paths for the single-page app (the hash router takes over in js/main.js)
 [[redirects]]
+  from = "/research"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
   from = "/study"
   to = "/index.html"
   status = 200
 
 [[redirects]]
   from = "/garden"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/home"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/map"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/reports"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/keepers"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/report"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/credits"
+  to = "/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/system"
   to = "/index.html"
   status = 200
 

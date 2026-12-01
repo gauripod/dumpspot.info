@@ -61,3 +61,28 @@ export async function insertReport(row, photos) {
     .insert(photos.map((p) => ({ report_id: row.id, url: p.url, position: p.position })));
   if (pErr) throw pErr;
 }
+
+// ── Study answers (table study_answers, see scripts/research.sql) ────
+// "missing" means the table hasn't been created yet; "down" means it can't be reached.
+const why = (e) => (["PGRST205", "42P01"].includes(e?.code) ? "missing" : "down");
+export async function insertStudy(row) {
+  try {
+    const { error } = await db().from("study_answers").insert(row);
+    return !error || error.code === "23505" ? "ok" : why(error); // 23505: already saved
+  } catch {
+    return "down";
+  }
+}
+export async function fetchStudy() {
+  const rows = [];
+  try {
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await db().from("study_answers").select("id, data").eq("v", 2).order("id").range(from, from + 999);
+      if (error) return { state: why(error), rows };
+      rows.push(...data);
+      if (data.length < 1000) return { state: "ok", rows };
+    }
+  } catch {
+    return { state: "down", rows };
+  }
+}

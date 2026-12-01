@@ -113,7 +113,9 @@ export function hexBin(points, origin, sizeM = 420) {
       const rr = sizeM * 0.86;
       ring.push([origin.lng + (cx + rr * Math.cos(a)) / kx, origin.lat + (cy + rr * Math.sin(a)) / ky]);
     }
-    feats.push({ ring, center: [origin.lng + cx / kx, origin.lat + cy / ky], items: b.items });
+    // the marker sits on the reports themselves, not on the grid cell they fell into
+    const mean = (k) => b.items.reduce((t, p) => t + p[k], 0) / b.items.length;
+    feats.push({ ring, center: [mean("lng"), mean("lat")], items: b.items });
   }
   return feats;
 }
