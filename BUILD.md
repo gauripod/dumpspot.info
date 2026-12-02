@@ -58,6 +58,6 @@ This file thanks every one of them and says what each does here. The same list i
 
 There is no bundler. `index.html` loads ES modules from `js/` and the libraries above from CDNs at pinned versions.
 `node build.js` (run by Netlify) only checks env vars and writes `config.js` with the inspect lock.
-Local: `node scripts/dev.mjs` · backup: `node scripts/backup.mjs` · the research study uses a fixed set of real reports (`js/data/studydata.js`) and saves answers to `study_answers` (`scripts/research.sql`).
+Local: `node scripts/dev.mjs` · backup: `node scripts/backup.mjs` · check every pin against its written place: `node scripts/checkpins.mjs` (fixes go in `js/data/pinfixes.js`) · the research study uses a fixed set of real reports (`js/data/studydata.js`) and saves answers to `study_answers` (`scripts/research.sql`).
 
 Map data © OpenStreetMap contributors. Thank you to every maintainer and mapper.

@@ -15,7 +15,7 @@ export function toast(msg, kind = "info", ms) {
   }, ms || (kind === "err" ? 4600 : 3200));
 }
 
-// Routes: #/home  #/map (named Reports)  #/gallery  #/garden  #/keepers  #/report  #/r/<id>
+// Routes: #/home  #/map (named Reports; #/map/photos shows photos)  #/garden  #/keepers  #/report  #/r/<id>
 const views = {};
 let current = null;
 export const registerView = (name, hooks) => (views[name] = hooks);
@@ -31,20 +31,20 @@ let moved = false; // set on the first in-app page change (not on reloads or rep
 export const canGoBack = () => moved;
 export function closeReport() {
   if (!location.hash.startsWith("#/r/")) return;
-  canGoBack() ? history.back() : (location.hash = "/gallery");
+  canGoBack() ? history.back() : (location.hash = "/map");
 }
 
 export function route() {
   const h = location.hash.replace(/^#\/?/, "") || "home";
   let [name, arg] = h.split("/");
-  // old links: the photo wall was #/ledger, then #/reports; the map is now called Reports
-  if (name === "ledger") return location.replace("#/gallery");
+  // old links: the photo wall was #/ledger, #/reports and #/gallery; it now lives inside Reports
+  if (["ledger", "gallery", "photos"].includes(name)) return location.replace("#/map/photos");
   if (name === "reports") return location.replace("#/map");
   if (name === "about") return location.replace("#/home");
   if (name === "study") return location.replace("#/research");
   if (name === "ranks" || (name === "garden" && arg === "keepers")) return location.replace("#/keepers");
   if (name === "r" && arg) {
-    if (!current) show("gallery");
+    if (!current) show("map");
     views.detail?.enter(decodeURIComponent(arg));
     return;
   }
@@ -82,7 +82,7 @@ function show(name) {
 // (they have their own choreography) and when motion is reduced.
 let revealIO = null;
 export function reveal(root) {
-  if (!root || ["map", "garden", "keepers", "gallery", "research"].includes(root.dataset.view) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!root || ["map", "garden", "keepers", "research"].includes(root.dataset.view) || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   revealIO?.disconnect();
   revealIO = new IntersectionObserver(
     (es) =>
@@ -143,11 +143,11 @@ export function initShell({ onCity }) {
     const k = e.key.toLowerCase();
     const map = { h: "home", e: "map", m: "map", g: "garden", k: "keepers", r: "report" };
     if (map[k]) go(map[k]);
-    else if (k === "l") go("gallery");
+    else if (k === "l") go("map/photos");
     else if (k === "c") onCity();
     else if (k === "/") {
       e.preventDefault();
-      go("gallery");
+      go("map/photos");
       setTimeout(() => $("#ledger-q")?.focus(), 60);
     } else if (k === "escape") {
       closeReport();

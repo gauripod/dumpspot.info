@@ -29,14 +29,16 @@ export async function fetchReports() {
   }
 }
 
+import { applyFix } from "./pinfixes.js";
+
 function shape(r) {
-  return {
+  return applyFix({
     ...r,
     type: r.type || [],
     cats: r.cats || [],
     sev: r.sev || [],
     photos: (r.report_photos || []).sort((a, b) => a.position - b.position).map((p) => p.url),
-  };
+  });
 }
 
 export async function uploadPhotos(id, files, onStep) {

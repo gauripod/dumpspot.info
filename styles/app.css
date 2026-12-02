@@ -2204,3 +2204,28 @@ body[data-view="report"] .bar .sign-report, body.hero-on[data-view="home"] .bar 
 }
 /* The logo is there from the first frame. */
 .bar .brand-mark .spot { animation: none; }
+
+/* ── Reports: map or photos ────────────────────────────────────────── */
+.ex-mode { position: absolute; z-index: 6; top: 90px; left: 400px; display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); box-shadow: 0 4px 16px rgba(20, 40, 100, 0.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.ex-mode button { height: 32px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 500; color: var(--stone); transition: background var(--fast), color var(--fast); }
+.ex-mode button[aria-pressed="true"] { background: var(--cyan); color: #fff; }
+.ex-photos { display: none; position: absolute; z-index: 3; inset: 0 0 0 400px; padding: 142px 20px 24px 0; overflow-y: auto; overscroll-behavior: contain; }
+.ex.photos .ex-photos { display: block; }
+.ex.photos .fig-map { visibility: hidden; }
+.ex.photos { background: var(--ground); }
+.ex.photos .ex-src { display: none; }
+.ph-search { position: absolute; top: 90px; right: 20px; width: 280px; min-width: 0; height: 40px; }
+.ex-photos .wl-cols { max-width: none; }
+.ex-photos .rp-empty { padding-top: 80px; }
+@media (max-width: 720px) {
+  .ex-mode { top: 72px; left: 50%; transform: translateX(-50%); }
+  .ex-photos { inset: 0; padding: 172px 12px 110px; }
+  .ph-search { top: 120px; left: 12px; right: 12px; width: auto; }
+  .ex.photos .ex-panel { z-index: 7; }
+}
+@media (max-height: 480px) and (min-width: 560px) { .ex-mode { left: 350px; top: 72px; } .ex-photos { left: 350px; padding-top: 124px; } .ph-search { top: 72px; width: 220px; } }
+
+/* A report shown somewhere other than its saved pin says so. */
+.dr-fixed { margin: 0; padding: 10px 14px; border-left: 3px solid var(--cyan); background: var(--cyan-light); color: var(--ink); font-size: 14px; line-height: 21px; border-radius: 0 10px 10px 0; }
+.rf-coords { margin: -4px 0 0; font-size: 14px; color: var(--ink); }
+.rf-coords .link-btn { color: var(--cyan); font-weight: 600; }

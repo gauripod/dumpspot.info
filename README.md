@@ -87,7 +87,7 @@ Two destinations, one action:
 | Where | Route | What it is |
 | --- | --- | --- |
 | **Reports** · Map | `#/map` | 3D city (MapLibre GL): columns / pins / heat, city dossier, in-view list, **Layers** of open data, timeline brush, hotspot tour |
-| **Gallery** | `#/gallery` | Every report as a photo wall, searchable and filterable |
+| **Reports** · Photos | `#/map/photos` | The same reports as a photo wall, with the map's filters plus search |
 | **Garden** | `#/garden`, `/garden` | One three.js tree per report + sortable table. Species from category, size from age, rings mark tree milestones |
 | **Report** | `#/report` | Four-step form with a live preview of the tree it plants and the points it earns |
 | You | `#/ranks` | Points, level, badges, leaderboard |

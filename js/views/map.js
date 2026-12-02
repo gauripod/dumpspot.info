@@ -6,6 +6,7 @@ import { S, on, setCity, toggleCat, applyFilters, EVERYWHERE } from "../core/sta
 import { CATS, catMeta, sevRank, sevLabel, SEV_COLORS, normName, citiesFromData } from "../data/derive.js";
 import { ICONS, catIcon } from "../ui/icons.js";
 import { go, registerView , currentView } from "../ui/shell.js";
+import { mountPhotos, renderPhotos } from "./ledger.js";
 import { mountTimeline } from "./timeline.js";
 import { mapStyle } from "./mapstyle.js";
 import { mountLayers, attachLayers, nearestBins } from "./layers.js";
@@ -20,6 +21,8 @@ const DIM = "#C9D2DE", HOT = "#2448D8", INK = "#10231A";
 export function initMap() {
   $("#v-map").innerHTML = `
   <div class="ex">
+        <div class="ex-mode" id="ex-mode" role="group" aria-label="Show reports as"><button type="button" data-mode="map" aria-pressed="true">Map</button><button type="button" data-mode="photos" aria-pressed="false">Photos</button></div>
+        <div class="ex-photos" id="ex-photos"></div>
         <div class="fig-map">
           <div id="map" class="map"></div>
           <div class="fig-tools">
@@ -47,6 +50,9 @@ export function initMap() {
     <p class="ex-src"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · OpenFreeMap</p>
   </div>`;
 
+  mountPhotos($("#ex-photos"));
+  $$("#ex-mode button").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode, true)));
+  addEventListener("hashchange", () => currentView() === "map" && setMode(fromHash()));
   mountTimeline($("#timeline"));
   mountLayers($("#layers"));
   $("#t-3d").addEventListener("click", toggle3d);
@@ -84,6 +90,7 @@ export function initMap() {
   const refresh = () => {
     pushData();
     renderStory();
+    mode === "photos" && renderPhotos();
   };
   on("data", refresh);
   on("filter", refresh);
@@ -107,10 +114,34 @@ export function initMap() {
       setTimeout(thumbs, 30);
       renderStory();
       if (!step) setStep("spots");
+      setMode(fromHash());
       pad();
       requestAnimationFrame(refit); // the window may have changed shape while on another page
     },
   });
+}
+
+// ── Map or photos ────────────────────────────────────────────────────
+// The same reports, filtered the same way, shown on the map or as photos.
+let mode = "map";
+const fromHash = () => (location.hash.split("/")[2] === "photos" ? "photos" : "map");
+function setMode(m, user) {
+  if (user) history.replaceState(null, "", m === "photos" ? "#/map/photos" : "#/map");
+  if (m === mode) return;
+  mode = m;
+  $(".ex").classList.toggle("photos", m === "photos");
+  $$("#ex-mode button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === m));
+  renderStory(); // the photos already show every spot, so the Spots list steps aside
+  if (m === "photos") {
+    if (step === "spots") setStep("kinds");
+    if (full) setFull(false);
+    if (phone()) setSheet(false);
+    renderPhotos();
+  } else {
+    if (step !== "spots") setStep("spots");
+    if (phone()) setSheet(true);
+    if (map) setTimeout(() => (map.resize(), pad()), 30);
+  }
 }
 
 // ── Story text, written from the data ────────────────────────────────
@@ -143,7 +174,7 @@ function renderStory() {
   $("#ex-city").setAttribute("aria-pressed", !c.all);
   $("#ex-city").textContent = c.all ? "Pick a city" : c.name;
   // layers only make sense up close
-  $$("#ex-tabs button").forEach((b) => (b.hidden = b.dataset.step === "layers" ? !!c.all : !n));
+  $$("#ex-tabs button").forEach((b) => (b.hidden = b.dataset.step === "layers" ? !!c.all || mode === "photos" : b.dataset.step === "spots" ? !n || mode === "photos" : !n));
   if (c.all && step === "layers") setStep("spots");
   // an empty city only has layers to show; go back to the spots when there are some
   if (!n && !c.all) (forced ||= step !== "layers"), setStep("layers");

@@ -33,7 +33,7 @@ function open(id) {
     if (!S.all.length) return;
     toast("That report could not be found.", "err");
     hide();
-    location.replace("#/gallery");
+    location.replace("#/map");
     return;
   }
   openId = id;
@@ -72,6 +72,7 @@ function open(id) {
         </dl>
 
         ${r.notes ? `<blockquote class="dr-note">${esc(r.notes)}</blockquote>` : ""}
+        ${r.fixed?.was ? `<p class="dr-fixed">${r.fixed.km ? `Shown at the place the reporter wrote, to within about ${r.fixed.km < 1 ? "300 m" : r.fixed.km + " km"}.` : "Shown at the coordinates the reporter gave in their note."} Its pin had been saved in ${esc(r.fixed.was)}.</p>` : ""}
 
         <div class="dr-loc">
           <div><dt>Coordinates</dt><dd class="mono">${(+r.lat).toFixed(5)}, ${(+r.lng).toFixed(5)}</dd></div>

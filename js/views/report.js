@@ -4,7 +4,7 @@ import { badge } from "../ui/badges.js";
 import { stamp } from "../ui/brand.js";
 import { mountSpecimen } from "../ui/specimen.js";
 import { $, $$, esc, genId, normLocation, looksLikeAbbr, compressImage, debounce, pad } from "../lib/util.js";
-import { getLocationCode, formatDigipin } from "../lib/geo.js";
+import { getLocationCode, formatDigipin, haversine } from "../lib/geo.js";
 import { checkTextSpam, checkAllImages } from "../lib/spam.js";
 import { S, setRows, rememberMe, myPerson } from "../core/state.js";
 import { CATS, TYPES, SEVS, catMeta, scoreReport, levelFor, BADGES, normName, SEV_COLORS, toHandle, handleOf, atName } from "../data/derive.js";
@@ -12,7 +12,9 @@ import { fetchReports, uploadPhotos, insertReport } from "../data/db.js";
 import { ICONS } from "../ui/icons.js";
 import { registerView, toast, go } from "../ui/shell.js";
 
-const F = { type: [], sev: [], cats: [], files: [], lat: null, lng: null, flagged: new Set() };
+// lat/lng: the pin. close: it was placed close up (search, GPS, typed coordinates, or a tap zoomed in).
+// pinState: the state the pin is in, looked up from the pin, so the words can be checked against it.
+const F = { type: [], sev: [], cats: [], files: [], lat: null, lng: null, close: false, pinState: "", flagged: new Set() };
 const here = () => (S.city.all ? null : S.city); // a real city, if one is picked
 let pinMap = null, pinMarker = null, cur = 0, liveOff = null;
 const DRAFT_ID = "draft-" + Math.random().toString(36).slice(2, 8);
@@ -20,7 +22,7 @@ const DRAFT_ID = "draft-" + Math.random().toString(36).slice(2, 8);
 // The five questions. `ok` says whether you can move on; `why` is what to say if not.
 const STEPS = [
   { k: "photo", q: "What did you see?", hint: "Up to 6 photos.", ok: () => F.files.length > 0, why: "Add at least one photo." },
-  { k: "place", q: "Where is it?", hint: "Search, or tap the map.", ok: () => !!(val("rspec") && val("rstate") && val("rarea")), why: "Search a place or drop the pin." },
+  { k: "place", q: "Where is it?", hint: "Search, or tap the map.", ok: () => !placeProblem(), why: () => placeProblem() },
   { k: "what", q: "What kind of mess?", hint: "Pick any. Optional.", ok: () => true },
   { k: "how", q: "How bad is it?", hint: "Optional.", ok: () => true },
   { k: "you", q: "Pick a username", hint: "Your reports and points add up under it. No email, no password.", ok: () => handleOk(val("rname")) && !whoPending(), why: "Pick a username: 3 to 20 letters, numbers, _ or ." },
@@ -84,6 +86,7 @@ export function initReport() {
           <button type="button" class="tagb rf-flag" data-g="sev">${esc(SEVS[3])}</button>
           <div class="field"><label for="rnotes">Anything else?</label>
             <textarea id="rnotes" rows="3" maxlength="1000" placeholder="It's been there two weeks and smells in the evening."></textarea></div>
+          <p class="rf-coords" id="rf-coords" hidden></p>
         </section>
 
         <section class="rf-step" data-k="you">
@@ -138,9 +141,24 @@ export function initReport() {
     }),
   );
   const spec = $("#rspec");
-  spec.addEventListener("input", debounce(() => searchLoc(spec.value), 450));
+  // someone who pastes coordinates gets the pin there, and the place name from it
+  spec.addEventListener("input", debounce(() => {
+    const m = spec.value.match(COORDS);
+    if (m && Math.abs(+m[1]) <= 90 && Math.abs(+m[2]) <= 180) return setPin(+m[1], +m[2], true, true);
+    searchLoc(spec.value);
+  }, 450));
   document.addEventListener("click", (e) => !e.target.closest(".loc-wrap") && $("#loc-results").classList.remove("open"));
   ["rname", "rstate", "rarea", "rnotes", "rspec"].forEach((id) => $("#" + id).addEventListener("input", preview));
+  // Coordinates in the note that are far from the pin: offer to move the pin there.
+  $("#rnotes").addEventListener("input", debounce(() => {
+    const box = $("#rf-coords"), m = $("#rnotes").value.match(/(-?\d{1,2}\.\d{4,})\s*,\s*(-?\d{1,3}\.\d{4,})/);
+    const c = m && { lat: +m[1], lng: +m[2] };
+    const off = c && F.lat != null ? haversine({ lat: F.lat, lng: F.lng }, c) : 0; // km
+    box.hidden = !(c && off > 0.3);
+    if (box.hidden) return;
+    box.innerHTML = `Your note has coordinates ${off >= 2 ? `${Math.round(off).toLocaleString("en-IN")} km` : `${Math.round(off * 1000)} m`} from the pin. <button type="button" class="link-btn">Move the pin there</button>`;
+    $("button", box).addEventListener("click", () => (setPin(c.lat, c.lng, false, true), (box.hidden = true), toast("Pin moved to the coordinates in your note.")));
+  }, 400));
   $("#rname").addEventListener("input", (e) => {
     // usernames are typed the way they're stored: lowercase, no spaces
     const el = e.target, v = el.value, clean = toHandle(v);
@@ -164,11 +182,6 @@ export function initReport() {
 
   registerView("report", {
     enter() {
-      // a city is handy here but not required
-      if (here()) {
-        if (!$("#rstate").value && here().state) $("#rstate").value = here().state;
-        if (!$("#rarea").value) $("#rarea").value = here().name;
-      }
       if (!$("#rname").value && S.me?.name) $("#rname").value = S.me.name;
       step(cur, true);
       preview();
@@ -186,7 +199,7 @@ function step(i, quiet) {
   if (i > cur) {
     for (let j = cur; j < i; j++)
       if (!STEPS[j].ok()) {
-        $("#rf-err").textContent = STEPS[j].why;
+        $("#rf-err").textContent = typeof STEPS[j].why === "function" ? STEPS[j].why() : STEPS[j].why;
         $("#rf-err").classList.remove("shake");
         void $("#rf-err").offsetWidth;
         $("#rf-err").classList.add("shake");
@@ -339,7 +352,7 @@ async function searchLoc(q) {
         const a = it.address || {};
         if (a.state) $("#rstate").value = a.state;
         box.classList.remove("open");
-        setPin(+it.lat, +it.lon, true);
+        setPin(+it.lat, +it.lon, true, true);
       }),
     );
   } catch {
@@ -362,16 +375,40 @@ function initPinMap(lat, lng, zoom) {
     pinMarker = new maplibregl.Marker({ element: el, draggable: true, anchor: "bottom" }).setLngLat([lng, lat]);
     pinMarker.on("dragend", () => {
       const p = pinMarker.getLngLat();
-      setPin(p.lat, p.lng, false);
+      placed(p.lat, p.lng);
     });
-    pinMap.on("click", (e) => setPin(e.lngLat.lat, e.lngLat.lng, false));
+    pinMap.on("click", (e) => placed(e.lngLat.lat, e.lngLat.lng));
     if (F.lat != null) pinMarker.addTo(pinMap);
   });
 }
 
-function setPin(lat, lng, fly) {
+// A tap on a map of a whole state or country can be kilometres out. So a tap from far away zooms in
+// there and asks for the exact spot; only a tap close up counts.
+const CLOSE = 14;
+function placed(lat, lng) {
+  if (pinMap.getZoom() >= CLOSE) return setPin(lat, lng, false, true);
+  setPin(lat, lng, false, false);
+  pinMap.flyTo({ center: [lng, lat], zoom: 16, duration: 900 });
+}
+const sameState = (a, b) => {
+  const n = (s) => (s || "").toLowerCase().replace(/national capital territory of|nct of|[^a-z]/g, "").replace("orissa", "odisha");
+  return !!n(a) && !!n(b) && (n(a).includes(n(b)) || n(b).includes(n(a)));
+};
+// What stops the place step, in words, or "" when it's fine.
+function placeProblem() {
+  if (F.lat == null) return "Search a place, or tap the map where it is.";
+  if (!F.close) return "Zoom in and tap the exact spot.";
+  if (!val("rspec") || !val("rstate") || !val("rarea")) return "Waiting for the place name. Or fill in State and area.";
+  if (F.pinState && !sameState(F.pinState, val("rstate"))) return `The pin is in ${F.pinState}, but the state says ${val("rstate")}. Move the pin or fix the state.`;
+  return "";
+}
+const COORDS = /^\s*(-?\d{1,2}\.\d{3,})\s*[, ]\s*(-?\d{1,3}\.\d{3,})\s*$/;
+
+function setPin(lat, lng, fly, close = true) {
   F.lat = lat;
   F.lng = lng;
+  F.close = close;
+  F.pinState = "";
   if (pinMarker) {
     pinMarker.setLngLat([lng, lat]);
     if (!pinMarker._map) pinMarker.addTo(pinMap);
@@ -393,6 +430,11 @@ const revGeo = debounce(async (lat, lng) => {
     const parts = [a.road || a.pedestrian || a.footway || a.path, a.suburb || a.neighbourhood || a.quarter, a.city || a.town || a.village || a.county, a.state].filter(Boolean);
     el.textContent = parts.length ? "↳ " + parts.join(", ") : "";
     if (parts.length) $("#rspec").value = normLocation(parts.slice(0, 2).join(", "));
+    // the state and area are where the pin is, not where the person thinks they are
+    F.pinState = a.state || a.country || "";
+    if (a.state) $("#rstate").value = a.state;
+    const area = a.state_district || a.city_district || a.county || a.city || a.town;
+    if (area) $("#rarea").value = area;
     preview();
   } catch {
     el.textContent = "";
@@ -402,7 +444,7 @@ const revGeo = debounce(async (lat, lng) => {
 function useGps() {
   if (!navigator.geolocation) return toast("Location isn't available in this browser.", "err");
   navigator.geolocation.getCurrentPosition(
-    (p) => setPin(p.coords.latitude, p.coords.longitude, true),
+    (p) => setPin(p.coords.latitude, p.coords.longitude, true, true),
     () => toast("Couldn't get your location. Drop the pin by hand.", "err"),
     { enableHighAccuracy: true, timeout: 8000 },
   );
@@ -651,7 +693,7 @@ function resetForm() {
   $$(".tagb.on, .ccard.on, .rf-sev.on").forEach((b) => b.classList.remove("on"));
   $("#rf-scale").style.setProperty("--at", 0);
   cur = 0;
-  Object.assign(F, { type: [], sev: [], cats: [], files: [], lat: null, lng: null });
+  Object.assign(F, { type: [], sev: [], cats: [], files: [], lat: null, lng: null, close: false, pinState: "" });
   F.flagged.clear();
   pinMarker?.remove();
   $("#pin-dp").textContent = "";

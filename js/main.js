@@ -7,7 +7,6 @@ import { BRAND, stamp, watchCursor, spotWalk } from "./ui/brand.js";
 import { initShell, route, moveInk, go, currentView } from "./ui/shell.js";
 import { initCity, openCity, refreshCityData } from "./views/city.js";
 import { initMap } from "./views/map.js";
-import { initLedger } from "./views/ledger.js";
 import { initDetail } from "./views/detail.js";
 import { initReport } from "./views/report.js";
 import { initGarden } from "./views/garden.js";
@@ -27,7 +26,7 @@ if (typeof LOCK_INSPECT_ENV !== "undefined" && LOCK_INSPECT_ENV) {
 }
 
 // Clean paths like /study map onto the hash router.
-const PATHS = ["home", "map", "reports", "gallery", "ledger", "garden", "keepers", "report", "research", "study", "credits", "system", "about"];
+const PATHS = ["home", "map", "reports", "gallery", "photos", "ledger", "garden", "keepers", "report", "research", "study", "credits", "system", "about"];
 const seg = location.pathname.replace(/^\/+|\/+$/g, "");
 if (PATHS.includes(seg)) history.replaceState(null, "", "/" + location.search + "#/" + seg);
 
@@ -41,7 +40,7 @@ if (window.Lenis && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
   const lenis = new Lenis({
     lerp: 0.1,
     smoothWheel: true,
-    prevent: (node) => !!node.closest?.(".drawer, .gd-table, .loc-results, .city-results, .city-chips, #city, .menu, .st-task, .dash, .map, .fig-map, #globe, #gd-gl"),
+    prevent: (node) => !!node.closest?.(".drawer, .ex-photos, .gd-table, .loc-results, .city-results, .city-chips, #city, .menu, .st-task, .dash, .map, .fig-map, #globe, #gd-gl"),
   });
   window.__lenis = lenis;
   // Pages are filled in after load, and Lenis doesn't always notice they grew: then the wheel does nothing.
@@ -57,7 +56,6 @@ if (window.Lenis && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
 initShell({ onCity: openCity });
 initCity();
 initMap();
-initLedger();
 initDetail();
 initReport();
 initGarden();
@@ -121,4 +119,4 @@ function status(html, kind) {
 })();
 
 // Picking a city shows its map, unless you're in the middle of a report.
-on("city", () => (currentView() === "report" ? route() : go("map")));
+on("city", () => (currentView() === "report" ? route() : currentView() !== "map" && go("map")));
