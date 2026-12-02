@@ -1,4 +1,4 @@
-// Reports: a wall of photos. What people saw, everywhere, newest first. Route: #/reports
+// Gallery: a wall of photos. What people saw, everywhere, newest first. Route: #/gallery
 import { $, $$, esc, debounce, ago } from "../lib/util.js";
 import { S, on } from "../core/state.js";
 import { CATS, catMeta, citiesFromData, atName } from "../data/derive.js";
@@ -12,7 +12,7 @@ export function initLedger() {
   $("#v-ledger").innerHTML = `
     <div class="wall">
       <div class="wl-bar">
-        <h1>Reports</h1>
+        <h1>Gallery</h1>
         <label class="rp-search">${ICONS.search}<input id="ledger-q" type="search" placeholder="Place, @username or ID" autocomplete="off" aria-label="Search reports" /></label>
         <select id="rp-city" aria-label="City"></select>
         <select id="rp-cat" aria-label="Kind"></select>
@@ -22,8 +22,8 @@ export function initLedger() {
   $("#ledger-q").addEventListener("input", debounce((e) => ((F.q = e.target.value.trim().toLowerCase()), render()), 140));
   $("#rp-city").addEventListener("change", (e) => ((F.city = e.target.value), render()));
   $("#rp-cat").addEventListener("change", (e) => ((F.cat = e.target.value), render()));
-  on("data", () => currentView() === "reports" && render());
-  registerView("reports", { enter: render });
+  on("data", () => currentView() === "gallery" && render());
+  registerView("gallery", { enter: render });
 }
 
 // A photo that fails to load gives way to the report's next one, then to a plain tile.
@@ -67,6 +67,6 @@ function render() {
 let was = innerWidth;
 addEventListener("resize", debounce(() => {
   const n = (w) => (w > 1000 ? 4 : w > 640 ? 3 : 2);
-  if (currentView() === "reports" && n(was) !== n(innerWidth)) render();
+  if (currentView() === "gallery" && n(was) !== n(innerWidth)) render();
   was = innerWidth;
 }, 150));

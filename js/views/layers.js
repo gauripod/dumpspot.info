@@ -1,4 +1,4 @@
-// Open-data overlays for the Explore map. Each layer answers a question about the reports:
+// Open-data overlays for the Reports map. Each layer answers a question about the reports:
 //   Bins & recycling (OpenStreetMap / Overpass): are piles far from public bins?
 //   PM2.5 now (Open-Meteo, CAMS):                where burning meets bad air
 //   Rain, last 7 days (Open-Meteo):              rain vs drain / sewage overflow

@@ -86,8 +86,8 @@ Two destinations, one action:
 
 | Where | Route | What it is |
 | --- | --- | --- |
-| **Explore** · Map | `#/map` (default) | 3D city (MapLibre GL): columns / pins / heat, city dossier, in-view list, **Layers** of open data, timeline brush, hotspot tour |
-| **Explore** · List | `#/ledger` | Every report, grouped Today / Yesterday / This week / months, searchable |
+| **Reports** · Map | `#/map` | 3D city (MapLibre GL): columns / pins / heat, city dossier, in-view list, **Layers** of open data, timeline brush, hotspot tour |
+| **Gallery** | `#/gallery` | Every report as a photo wall, searchable and filterable |
 | **Garden** | `#/garden`, `/garden` | One three.js tree per report + sortable table. Species from category, size from age, rings mark tree milestones |
 | **Report** | `#/report` | Four-step form with a live preview of the tree it plants and the points it earns |
 | You | `#/ranks` | Points, level, badges, leaderboard |
@@ -95,7 +95,7 @@ Two destinations, one action:
 | More → Credits | `#/credits` | Every library and dataset used, with licences (also in `BUILD.md`) |
 | Detail | `#/r/<id>` | Drawer with photos, codes, tree and points breakdown. Shareable link |
 
-**Layers** (Explore → right panel) put open data beside the reports, each with a computed takeaway: public bins & recycling (OpenStreetMap), PM2.5 now (Open-Meteo), rain over 7 days (Open-Meteo), or your own CSV / GeoJSON.
+**Layers** (Reports → side panel) put open data beside the reports, each with a computed takeaway: public bins & recycling (OpenStreetMap), PM2.5 now (Open-Meteo), rain over 7 days (Open-Meteo), or your own CSV / GeoJSON.
 
 Keyboard: `E` explore · `L` map/list · `G` garden · `Y` you · `R` report · `C` city · `/` search · `Esc` close.
 

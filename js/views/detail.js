@@ -33,7 +33,7 @@ function open(id) {
     if (!S.all.length) return;
     toast("That report could not be found.", "err");
     hide();
-    location.replace("#/reports");
+    location.replace("#/gallery");
     return;
   }
   openId = id;

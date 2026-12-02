@@ -27,7 +27,7 @@ if (typeof LOCK_INSPECT_ENV !== "undefined" && LOCK_INSPECT_ENV) {
 }
 
 // Clean paths like /study map onto the hash router.
-const PATHS = ["home", "map", "reports", "ledger", "garden", "keepers", "report", "research", "study", "credits", "system", "about"];
+const PATHS = ["home", "map", "reports", "gallery", "ledger", "garden", "keepers", "report", "research", "study", "credits", "system", "about"];
 const seg = location.pathname.replace(/^\/+|\/+$/g, "");
 if (PATHS.includes(seg)) history.replaceState(null, "", "/" + location.search + "#/" + seg);
 
@@ -87,7 +87,7 @@ function paintTitleBlock() {
 }
 
 if (S.city) $("#city-name").textContent = S.city.name;
-route(); // Explore asks for a city itself; nothing else needs one
+route(); // the map asks for a city itself; nothing else needs one
 
 document.fonts?.ready.then(moveInk);
 

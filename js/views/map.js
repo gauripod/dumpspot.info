@@ -1,4 +1,4 @@
-// Explore: the city's map fills the screen. One panel floats over it with the spots, the kinds,
+// Reports: the city's map fills the screen. One panel floats over it with the spots, the kinds,
 // the dates and open-data layers. Hovering a row previews it on the map, clicking commits it.
 import { $, $$, esc, ago, fmtN, clamp, debounce } from "../lib/util.js";
 import { hexBin, padBBox, inCity, encodeDigipin, formatDigipin } from "../lib/geo.js";
@@ -97,7 +97,7 @@ export function initMap() {
     fitCity(true);
   });
 
-  // Explore was opened before a city was picked: start the map once there is one.
+  // The map was opened before a city was picked: start the map once there is one.
   on("city", () => !map && currentView() === "map" && boot());
 
   registerView("map", {

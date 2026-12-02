@@ -179,7 +179,7 @@ export function initHome() {
     <section class="hm-hero">
       <h1>See trash?<br>Put it on the map.</h1>
       <p>Take a photo, drop a pin, and everyone can see the spot.</p>
-      <div class="hm-cta"><a class="sign sign-report" href="#/report">${PLUS}Report a spot</a><a class="hm-btn" href="#/map">Explore the map</a></div>
+      <div class="hm-cta"><a class="sign sign-report" href="#/report">${PLUS}Report a spot</a><a class="hm-btn" href="#/map">See the reports</a></div>
       <p class="hm-count" id="hm-count"></p>
     </section>
 
